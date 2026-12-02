@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS notifications.items (
  read_at timestamptz,
  count bigint NOT NULL DEFAULT 1 CHECK (count>0)
 );
+UPDATE notifications.items SET target_kind='resource_request' WHERE target_kind='resource_removal_request';
 ALTER TABLE notifications.items ADD COLUMN IF NOT EXISTS box text;
 UPDATE notifications.items SET box = CASE
  WHEN title_key LIKE 'notifications.interaction.%' THEN 'interaction'

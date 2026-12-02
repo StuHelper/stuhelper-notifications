@@ -77,10 +77,11 @@ OpenAPI 的 TitleKey 是封闭枚举。x-title-catalog 提供键与类型、目�
 | notifications.content.rejected | business | review, comment, resource | content_id |
 | notifications.content.removed | business | review, comment, resource | content_id |
 | notifications.content.draft_expiring | business | review | content_id |
-| notifications.resource_removal.approved | business | resource_removal_request | request_id |
-| notifications.resource_removal.rejected | business | resource_removal_request | request_id |
-| notifications.report.approved | business | report | report_id |
-| notifications.report.rejected | business | report | report_id |
+| notifications.resource_removal.approved | business | resource_request | request_id |
+| notifications.resource_removal.rejected | business | resource_request | request_id |
+| notifications.report.approved | business | report, resource_request | report_id |
+| notifications.report.rejected | business | report, resource_request | report_id |
+| notifications.report.content_reviewed | business | report | report_id |
 | notifications.appeal.approved | business | moderation_appeal | appeal_id |
 | notifications.appeal.rejected | business | moderation_appeal | appeal_id |
 | notifications.student_verification.approved | business | verification_application | application_id |
@@ -103,9 +104,9 @@ OpenAPI 的 TitleKey 是封闭枚举。x-title-catalog 提供键与类型、目�
 | notifications.billing.topup_review_required | business | billing_order | order_id |
 | notifications.billing.refund_completed | business | billing_order | order_id |
 | notifications.billing.refund_rejected | business | billing_order | order_id |
-| notifications.system.notice | business | review, comment, resource, resource_removal_request, report, moderation_appeal, verification_application, teacher_application, verification_credential, verification_removal_request, verification_operation, group_membership, storage_contribution, billing_order | reference_id |
-| notifications.system.security | security | review, comment, resource, resource_removal_request, report, moderation_appeal, verification_application, teacher_application, verification_credential, verification_removal_request, verification_operation, group_membership, storage_contribution, billing_order | reference_id |
-| notifications.system.account | account | review, comment, resource, resource_removal_request, report, moderation_appeal, verification_application, teacher_application, verification_credential, verification_removal_request, verification_operation, group_membership, storage_contribution, billing_order | reference_id |
+| notifications.system.notice | business | review, comment, resource, resource_request, report, moderation_appeal, verification_application, teacher_application, verification_credential, verification_removal_request, verification_operation, group_membership, storage_contribution, billing_order | reference_id |
+| notifications.system.security | security | review, comment, resource, resource_request, report, moderation_appeal, verification_application, teacher_application, verification_credential, verification_removal_request, verification_operation, group_membership, storage_contribution, billing_order | reference_id |
+| notifications.system.account | account | review, comment, resource, resource_request, report, moderation_appeal, verification_application, teacher_application, verification_credential, verification_removal_request, verification_operation, group_membership, storage_contribution, billing_order | reference_id |
 
 ## 目标路由约定
 
@@ -116,7 +117,7 @@ OpenAPI 的 TitleKey 是封闭枚举。x-title-catalog 提供键与类型、目�
 | review | reviews 的评价详情 |
 | comment | reviews 的评论对象，可访问且取得根评价 ID 时附带 `context_id` |
 | resource | resources 的资料详情 |
-| resource_removal_request | resources 的下架申请或投诉回执，进入本人资料申请结果 |
+| resource_request | resources 的下架申请或投诉回执，进入本人资料申请结果 |
 | report | moderation 的举报回执，进入本人举报处理结果 |
 | moderation_appeal | moderation 的处置申诉复核记录，进入本人申诉结果 |
 | verification_application | verification 的学生认证 Application，进入本人申请详情 |
@@ -166,6 +167,8 @@ relay 负责校验 CloudEvents 1.0、JSON 内容类型、获准来源、事件�
 点赞事件按 (owner, source, subject) 去重。同一用户在点赞、取消后再次点赞递增修订时，返回 duplicate_interaction 抑制原因，不重复累加聚合数量，也不在原通知已读后重复生成新通知。
 
 以 `(source, id)` 去重。回执详情仍在时，重复投递返回原结果。收件人重排或重复条目增减不会改变摘要，映射改变时返回 `idempotency_conflict`。事务依次锁定事件、修订行及按用户标识排序的收件人。
+
+同一业务事件可为不同收件人指定不同的标题和回执目标。举报人收到处理结果，受影响的内容作者收到本人的审核回执。同一事件的全部收件人和各自展示内容共用事务与回执。
 
 `Result.Recipients` 按用户标识排序，每项包含 `Recipient`、`ID` 和 `SuppressionReason`。成功入站时返回通知 ID，抑制时返回以下原因。
 

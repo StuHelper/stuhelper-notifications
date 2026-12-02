@@ -83,7 +83,7 @@ func (s *Service) Consume(ctx context.Context, d Event) (res Result, retErr erro
 			Duration:   time.Since(started),
 		})
 	}()
-	if d.Revision < 1 || !valid(d.Subject, 512) || !valid(d.EventType, 128) || !valid(d.ID, 256) || !valid(d.Source, 80) || !valid(d.Target.Kind, 80) || !valid(d.Target.ID, 256) || !valid(d.TitleKey, 256) {
+	if d.Revision < 1 || !valid(d.Subject, 512) || !valid(d.EventType, 128) || !valid(d.ID, 256) || !valid(d.Source, 80) {
 		return Result{}, ErrInput
 	}
 	// Bound the submitted list before sorting and deduplicating.
@@ -98,8 +98,19 @@ func (s *Service) Consume(ctx context.Context, d Event) (res Result, retErr erro
 	}
 	slices.Sort(recipients)
 	d.Recipients = slices.Compact(recipients)
-	if err := validateTitle(d); err != nil {
+	if err := validateTitle(d.Type, d.defaultPresentation()); err != nil {
 		return Result{}, err
+	}
+	if len(d.Presentations) > len(d.Recipients) || (len(d.Presentations) != 0 && d.Type != "business") {
+		return Result{}, ErrInput
+	}
+	for recipient, presentation := range d.Presentations {
+		if _, ok := slices.BinarySearch(d.Recipients, recipient); !ok {
+			return Result{}, ErrInput
+		}
+		if err := validateTitle(d.Type, presentation); err != nil {
+			return Result{}, err
+		}
 	}
 	raw, err := json.Marshal(d)
 	if err != nil {

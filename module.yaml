@@ -1,5 +1,5 @@
 id: notifications
-version: 0.6.0
+version: 0.7.0
 kind: module
 api: 1
 critical: false
@@ -88,6 +88,7 @@ scenario_tests:
     - interaction_consistency_test.go#TestLegacyLikeReplayAndMigration
     - interaction_consistency_test.go#TestLegacyLikeMigrationRollsBackWithoutEvidence
   NT-09:
+    - report_receipt_test.go#TestReportReceiptUsesRecipientRoleAndOpaqueTarget
     - recipients_test.go#TestConsumeRecipientsDeduplicationPreferencesAndReplay
     - recipients_test.go#TestConsumeRecipientsBoundsAndAllDelivered
     - recipients_test.go#TestConsumeRecipientsRollbackAllWrites

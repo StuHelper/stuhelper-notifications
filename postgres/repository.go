@@ -336,13 +336,14 @@ func (r *Repository) Consume(ctx context.Context, d n.Event, hash string, nowFn 
 }
 
 func writeNotification(ctx context.Context, tx *sql.Tx, d n.Event, result n.RecipientResult, now time.Time, window time.Duration) (n.RecipientResult, error) {
-	params, e := json.Marshal(d.TitleParams)
+	presentation := d.PresentationFor(result.Recipient)
+	params, e := json.Marshal(presentation.TitleParams)
 	if e != nil {
 		return n.RecipientResult{}, n.ErrInput
 	}
 	if result.SuppressionReason == "" {
 		if d.Type == "interaction" {
-			e = tx.QueryRowContext(ctx, `SELECT id FROM notifications.items WHERE owner=$1 AND type='interaction' AND source_module=$2 AND target_kind=$3 AND target_id=$4 AND title_key=$5 AND title_params=$6 AND created_at>$7 AND read_at IS NULL ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, result.Recipient, d.Source, d.Target.Kind, d.Target.ID, d.TitleKey, params, now.Add(-window)).Scan(&result.ID)
+			e = tx.QueryRowContext(ctx, `SELECT id FROM notifications.items WHERE owner=$1 AND type='interaction' AND source_module=$2 AND target_kind=$3 AND target_id=$4 AND title_key=$5 AND title_params=$6 AND created_at>$7 AND read_at IS NULL ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, result.Recipient, d.Source, presentation.Target.Kind, presentation.Target.ID, presentation.TitleKey, params, now.Add(-window)).Scan(&result.ID)
 			if e != nil && !errors.Is(e, sql.ErrNoRows) {
 				return n.RecipientResult{}, safe(e)
 			}
@@ -351,7 +352,7 @@ func writeNotification(ctx context.Context, tx *sql.Tx, d n.Event, result n.Reci
 			_, e = tx.ExecContext(ctx, `UPDATE notifications.items SET count=count+1,updated_at=GREATEST(updated_at,$2) WHERE id=$1`, result.ID, now)
 		} else {
 			result.ID = uuid.NewString()
-			_, e = tx.ExecContext(ctx, `INSERT INTO notifications.items(id,owner,box,type,source_module,target_kind,target_id,title_key,title_params,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)`, result.ID, result.Recipient, n.BoxForTitleKey(d.TitleKey), d.Type, d.Source, d.Target.Kind, d.Target.ID, d.TitleKey, params, now)
+			_, e = tx.ExecContext(ctx, `INSERT INTO notifications.items(id,owner,box,type,source_module,target_kind,target_id,title_key,title_params,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)`, result.ID, result.Recipient, n.BoxForTitleKey(presentation.TitleKey), d.Type, d.Source, presentation.Target.Kind, presentation.Target.ID, presentation.TitleKey, params, now)
 		}
 		if e != nil {
 			return n.RecipientResult{}, safe(e)

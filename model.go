@@ -153,6 +153,25 @@ type Event struct {
 	Target      Target
 	TitleKey    string
 	TitleParams map[string]string
+	// Presentations provides recipient-specific titles and targets for a single business result.
+	Presentations map[string]Presentation `json:",omitempty"`
+}
+
+type Presentation struct {
+	Target      Target
+	TitleKey    string
+	TitleParams map[string]string
+}
+
+func (d Event) PresentationFor(recipient string) Presentation {
+	if p, ok := d.Presentations[recipient]; ok {
+		return p
+	}
+	return d.defaultPresentation()
+}
+
+func (d Event) defaultPresentation() Presentation {
+	return Presentation{Target: d.Target, TitleKey: d.TitleKey, TitleParams: d.TitleParams}
 }
 
 const (

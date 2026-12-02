@@ -116,7 +116,7 @@ export interface components {
     schemas: {
         Target: {
             /** @enum {string} */
-            kind: "review" | "comment" | "resource" | "resource_removal_request" | "report" | "moderation_appeal" | "verification_application" | "teacher_application" | "verification_credential" | "verification_removal_request" | "verification_operation" | "group_membership" | "storage_contribution" | "billing_order" | "teacher_homepage_request";
+            kind: "review" | "comment" | "resource" | "resource_request" | "report" | "moderation_appeal" | "verification_application" | "teacher_application" | "verification_credential" | "verification_removal_request" | "verification_operation" | "group_membership" | "storage_contribution" | "billing_order" | "teacher_homepage_request";
             id: string;
         };
         Notification: {
@@ -144,7 +144,7 @@ export interface components {
             target_status: "accessible" | "inaccessible" | "unavailable";
             /** Format: int64 */
             count: number;
-        } & (components["schemas"]["InteractionReplyTitlePayload"] | components["schemas"]["InteractionLikeTitlePayload"] | components["schemas"]["ContentApprovedTitlePayload"] | components["schemas"]["ContentRejectedTitlePayload"] | components["schemas"]["ContentRemovedTitlePayload"] | components["schemas"]["ResourceRemovalApprovedTitlePayload"] | components["schemas"]["ResourceRemovalRejectedTitlePayload"] | components["schemas"]["ReportApprovedTitlePayload"] | components["schemas"]["ReportRejectedTitlePayload"] | components["schemas"]["StudentVerificationApprovedTitlePayload"] | components["schemas"]["StudentVerificationRejectedTitlePayload"] | components["schemas"]["IdentityVerificationApprovedTitlePayload"] | components["schemas"]["IdentityVerificationRejectedTitlePayload"] | components["schemas"]["VerificationRevocationApprovedTitlePayload"] | components["schemas"]["VerificationRevocationRejectedTitlePayload"] | components["schemas"]["VerificationDeletionApprovedTitlePayload"] | components["schemas"]["VerificationDeletionRejectedTitlePayload"] | components["schemas"]["TeacherVerificationApprovedTitlePayload"] | components["schemas"]["TeacherVerificationRejectedTitlePayload"] | components["schemas"]["StudentVerificationRevokedTitlePayload"] | components["schemas"]["ContentDraftExpiringTitlePayload"] | components["schemas"]["StudentVerificationSupplementRequiredTitlePayload"] | components["schemas"]["TeacherVerificationSupplementRequiredTitlePayload"] | components["schemas"]["AppealApprovedTitlePayload"] | components["schemas"]["AppealRejectedTitlePayload"] | components["schemas"]["GroupMembershipGraceExpiringTitlePayload"] | components["schemas"]["StorageContributionExitCompletedTitlePayload"] | components["schemas"]["BillingTopupReviewRequiredTitlePayload"] | components["schemas"]["BillingRefundCompletedTitlePayload"] | components["schemas"]["BillingRefundRejectedTitlePayload"] | components["schemas"]["TeacherHomepageRequestApprovedTitlePayload"] | components["schemas"]["TeacherHomepageRequestRejectedTitlePayload"] | components["schemas"]["SystemNoticeTitlePayload"] | components["schemas"]["SystemSecurityTitlePayload"] | components["schemas"]["SystemAccountTitlePayload"]);
+        } & (components["schemas"]["InteractionReplyTitlePayload"] | components["schemas"]["InteractionLikeTitlePayload"] | components["schemas"]["ContentApprovedTitlePayload"] | components["schemas"]["ContentRejectedTitlePayload"] | components["schemas"]["ContentRemovedTitlePayload"] | components["schemas"]["ResourceRemovalApprovedTitlePayload"] | components["schemas"]["ResourceRemovalRejectedTitlePayload"] | components["schemas"]["ReportApprovedTitlePayload"] | components["schemas"]["ReportRejectedTitlePayload"] | components["schemas"]["ReportContentReviewedTitlePayload"] | components["schemas"]["StudentVerificationApprovedTitlePayload"] | components["schemas"]["StudentVerificationRejectedTitlePayload"] | components["schemas"]["IdentityVerificationApprovedTitlePayload"] | components["schemas"]["IdentityVerificationRejectedTitlePayload"] | components["schemas"]["VerificationRevocationApprovedTitlePayload"] | components["schemas"]["VerificationRevocationRejectedTitlePayload"] | components["schemas"]["VerificationDeletionApprovedTitlePayload"] | components["schemas"]["VerificationDeletionRejectedTitlePayload"] | components["schemas"]["TeacherVerificationApprovedTitlePayload"] | components["schemas"]["TeacherVerificationRejectedTitlePayload"] | components["schemas"]["StudentVerificationRevokedTitlePayload"] | components["schemas"]["ContentDraftExpiringTitlePayload"] | components["schemas"]["StudentVerificationSupplementRequiredTitlePayload"] | components["schemas"]["TeacherVerificationSupplementRequiredTitlePayload"] | components["schemas"]["AppealApprovedTitlePayload"] | components["schemas"]["AppealRejectedTitlePayload"] | components["schemas"]["GroupMembershipGraceExpiringTitlePayload"] | components["schemas"]["StorageContributionExitCompletedTitlePayload"] | components["schemas"]["BillingTopupReviewRequiredTitlePayload"] | components["schemas"]["BillingRefundCompletedTitlePayload"] | components["schemas"]["BillingRefundRejectedTitlePayload"] | components["schemas"]["TeacherHomepageRequestApprovedTitlePayload"] | components["schemas"]["TeacherHomepageRequestRejectedTitlePayload"] | components["schemas"]["SystemNoticeTitlePayload"] | components["schemas"]["SystemSecurityTitlePayload"] | components["schemas"]["SystemAccountTitlePayload"]);
         Page: {
             items: components["schemas"]["Notification"][];
             next_cursor: string;
@@ -200,7 +200,7 @@ export interface components {
          * @description 封闭标题键目录，详见 x-title-catalog 和各 TitlePayload。互动复数参数 count 使用通知顶层 count（整数），禁止由 Consumer 传入 title_params。
          * @enum {string}
          */
-        TitleKey: "notifications.interaction.reply" | "notifications.interaction.like" | "notifications.content.approved" | "notifications.content.rejected" | "notifications.content.removed" | "notifications.resource_removal.approved" | "notifications.resource_removal.rejected" | "notifications.report.approved" | "notifications.report.rejected" | "notifications.student_verification.approved" | "notifications.student_verification.rejected" | "notifications.identity_verification.approved" | "notifications.identity_verification.rejected" | "notifications.verification_revocation.approved" | "notifications.verification_revocation.rejected" | "notifications.verification_deletion.approved" | "notifications.verification_deletion.rejected" | "notifications.teacher_verification.approved" | "notifications.teacher_verification.rejected" | "notifications.student_verification.revoked" | "notifications.content.draft_expiring" | "notifications.student_verification.supplement_required" | "notifications.teacher_verification.supplement_required" | "notifications.appeal.approved" | "notifications.appeal.rejected" | "notifications.group_membership.grace_expiring" | "notifications.storage_contribution.exit_completed" | "notifications.billing.topup_review_required" | "notifications.billing.refund_completed" | "notifications.billing.refund_rejected" | "notifications.teacher_homepage_request.approved" | "notifications.teacher_homepage_request.rejected" | "notifications.system.notice" | "notifications.system.security" | "notifications.system.account";
+        TitleKey: "notifications.interaction.reply" | "notifications.interaction.like" | "notifications.content.approved" | "notifications.content.rejected" | "notifications.content.removed" | "notifications.resource_removal.approved" | "notifications.resource_removal.rejected" | "notifications.report.approved" | "notifications.report.rejected" | "notifications.report.content_reviewed" | "notifications.student_verification.approved" | "notifications.student_verification.rejected" | "notifications.identity_verification.approved" | "notifications.identity_verification.rejected" | "notifications.verification_revocation.approved" | "notifications.verification_revocation.rejected" | "notifications.verification_deletion.approved" | "notifications.verification_deletion.rejected" | "notifications.teacher_verification.approved" | "notifications.teacher_verification.rejected" | "notifications.student_verification.revoked" | "notifications.content.draft_expiring" | "notifications.student_verification.supplement_required" | "notifications.teacher_verification.supplement_required" | "notifications.appeal.approved" | "notifications.appeal.rejected" | "notifications.group_membership.grace_expiring" | "notifications.storage_contribution.exit_completed" | "notifications.billing.topup_review_required" | "notifications.billing.refund_completed" | "notifications.billing.refund_rejected" | "notifications.teacher_homepage_request.approved" | "notifications.teacher_homepage_request.rejected" | "notifications.system.notice" | "notifications.system.security" | "notifications.system.account";
         /**
          * @description 封闭原因码枚举，由客户端八语言字典翻译，禁止传入自由文本或审核员备注。
          * @enum {string}
@@ -341,7 +341,7 @@ export interface components {
             type: "business";
             target: {
                 /** @enum {string} */
-                kind: "resource_removal_request";
+                kind: "resource_request";
                 id: string;
             };
             title_params: {
@@ -357,7 +357,7 @@ export interface components {
             type: "business";
             target: {
                 /** @enum {string} */
-                kind: "resource_removal_request";
+                kind: "resource_request";
                 id: string;
             };
             title_params: {
@@ -374,7 +374,7 @@ export interface components {
             type: "business";
             target: {
                 /** @enum {string} */
-                kind: "report";
+                kind: "report" | "resource_request";
                 id: string;
             };
             title_params: {
@@ -390,13 +390,29 @@ export interface components {
             type: "business";
             target: {
                 /** @enum {string} */
-                kind: "report";
+                kind: "report" | "resource_request";
                 id: string;
             };
             title_params: {
                 /** @description 事件的业务对象引用。仅接受目录规定的标识符。禁止提交正文或个人敏感信息。 */
                 report_id: string;
                 reason_code?: components["schemas"]["ReasonCode"];
+            };
+        };
+        /** @description 被举报内容的作者查看已处理回执 */
+        ReportContentReviewedTitlePayload: {
+            /** @enum {string} */
+            title_key: "notifications.report.content_reviewed";
+            /** @enum {string} */
+            type: "business";
+            target: {
+                /** @enum {string} */
+                kind: "report";
+                id: string;
+            };
+            title_params: {
+                /** @description 事件的业务对象引用。仅接受目录规定的标识符。禁止提交正文或个人敏感信息。 */
+                report_id: string;
             };
         };
         /** @description 学生认证通过 */
@@ -792,7 +808,7 @@ export interface components {
             type: "business";
             target: {
                 /** @enum {string} */
-                kind: "review" | "comment" | "resource" | "resource_removal_request" | "report" | "moderation_appeal" | "verification_application" | "teacher_application" | "verification_credential" | "verification_removal_request" | "verification_operation" | "group_membership" | "storage_contribution" | "billing_order";
+                kind: "review" | "comment" | "resource" | "resource_request" | "report" | "moderation_appeal" | "verification_application" | "teacher_application" | "verification_credential" | "verification_removal_request" | "verification_operation" | "group_membership" | "storage_contribution" | "billing_order";
                 id: string;
             };
             title_params: {
@@ -817,7 +833,7 @@ export interface components {
             type: "security";
             target: {
                 /** @enum {string} */
-                kind: "review" | "comment" | "resource" | "resource_removal_request" | "report" | "moderation_appeal" | "verification_application" | "teacher_application" | "verification_credential" | "verification_removal_request" | "verification_operation" | "group_membership" | "storage_contribution" | "billing_order";
+                kind: "review" | "comment" | "resource" | "resource_request" | "report" | "moderation_appeal" | "verification_application" | "teacher_application" | "verification_credential" | "verification_removal_request" | "verification_operation" | "group_membership" | "storage_contribution" | "billing_order";
                 id: string;
             };
             title_params: {
@@ -842,7 +858,7 @@ export interface components {
             type: "account";
             target: {
                 /** @enum {string} */
-                kind: "review" | "comment" | "resource" | "resource_removal_request" | "report" | "moderation_appeal" | "verification_application" | "teacher_application" | "verification_credential" | "verification_removal_request" | "verification_operation" | "group_membership" | "storage_contribution" | "billing_order";
+                kind: "review" | "comment" | "resource" | "resource_request" | "report" | "moderation_appeal" | "verification_application" | "teacher_application" | "verification_credential" | "verification_removal_request" | "verification_operation" | "group_membership" | "storage_contribution" | "billing_order";
                 id: string;
             };
             title_params: {
