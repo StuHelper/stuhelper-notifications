@@ -32,7 +32,7 @@ func TestCheckRuntimeEnforcesLeastPrivilegeAndOwnership(t *testing.T) {
 	if err := emptyRepo.CheckRuntime(ctx); !errors.Is(err, n.ErrUnavailable) || n.UnavailableReason(err) != n.ReasonDatabaseNil {
 		t.Fatalf("nil DB CheckRuntime: expected %s, got %v", n.ReasonDatabaseNil, err)
 	}
-	if _, err := emptyRepo.Unread(ctx, "alice", f.now.Add(-24*time.Hour)); !errors.Is(err, n.ErrUnavailable) || n.UnavailableReason(err) != n.ReasonDatabaseNil {
+	if _, err := emptyRepo.UnreadSummary(ctx, "alice", f.now.Add(-24*time.Hour)); !errors.Is(err, n.ErrUnavailable) || n.UnavailableReason(err) != n.ReasonDatabaseNil {
 		t.Fatalf("nil DB Unread: expected %s, got %v", n.ReasonDatabaseNil, err)
 	}
 
@@ -205,7 +205,7 @@ func TestURIDSNSetupAndDesensitizedDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := diagSvc.List(ctx, "alice", "", 10)
+	page, err := diagSvc.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10})
 	if err != nil || len(page.Items) != 1 || page.Items[0].TargetStatus != "unavailable" {
 		t.Fatal(page, err)
 	}

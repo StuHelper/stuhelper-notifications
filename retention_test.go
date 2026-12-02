@@ -75,13 +75,13 @@ func TestRetentionBoundariesAfterPublishedSchemaMigration(t *testing.T) {
 	if _, err = f.db.Exec(`UPDATE notifications.items SET updated_at=$1 WHERE id=$2::uuid`, now, unread365); err != nil {
 		t.Fatal(err)
 	}
-	if err = service.Delete(ctx, "alice", userDeleted); err != nil {
+	if _, err = service.Delete(ctx, "alice", userDeleted); err != nil {
 		t.Fatal(err)
 	}
-	if err = service.Delete(ctx, "alice", userDeleted); !errors.Is(err, n.ErrNotFound) {
+	if _, err = service.Delete(ctx, "alice", userDeleted); !errors.Is(err, n.ErrNotFound) {
 		t.Fatal(err)
 	}
-	page, err := service.List(ctx, "alice", "", 10)
+	page, err := service.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10})
 	if err != nil || len(page.Items) != 2 ||
 		page.Items[0].ID != unread364 || page.Items[0].ReadAt != nil ||
 		page.Items[1].ID != read179 || page.Items[1].ReadAt == nil || !page.Items[1].ReadAt.Equal(read179at) {
@@ -95,11 +95,11 @@ func TestRetentionBoundariesAfterPublishedSchemaMigration(t *testing.T) {
 		t.Fatalf("unexpected unread summary: %+v, %v", unread, err)
 	}
 	for _, id := range []string{read180, unread365} {
-		if err = service.MarkRead(ctx, "alice", id); !errors.Is(err, n.ErrNotFound) {
+		if _, err = service.MarkRead(ctx, "alice", id); !errors.Is(err, n.ErrNotFound) {
 			t.Fatalf("marking due item as read: %v", err)
 		}
 	}
-	if err = service.MarkAllReadFiltered(ctx, "alice", n.ReadFilter{Type: "security"}); err != nil {
+	if _, err = service.MarkAllReadFiltered(ctx, "alice", n.ReadFilter{Type: "security"}); err != nil {
 		t.Fatal(err)
 	}
 	var stillUnread bool
@@ -116,7 +116,7 @@ func TestRetentionBoundariesAfterPublishedSchemaMigration(t *testing.T) {
 		t.Fatalf("cleanup retry or deduplication facts: deleted=%d, err=%v", deleted, err)
 	}
 	f.now = now.Add(day)
-	if err = service.MarkRead(ctx, "alice", read179); !errors.Is(err, n.ErrNotFound) {
+	if _, err = service.MarkRead(ctx, "alice", read179); !errors.Is(err, n.ErrNotFound) {
 		t.Fatalf("read timestamp did not reach its deadline: %v", err)
 	}
 	if deleted, err := service.Cleanup(ctx); err != nil || deleted != 2 || count(t, f, "items") != 0 {
@@ -132,7 +132,7 @@ func TestRetentionCleanupConcurrentAndRetries(t *testing.T) {
 	for i := range 5 {
 		id := deliver(t, f, delivery(fmt.Sprintf("expired-%d", i), "business")).Recipients[0].ID
 		if i%2 == 0 {
-			if err := f.s.MarkRead(ctx, "alice", id); err != nil {
+			if _, err := f.s.MarkRead(ctx, "alice", id); err != nil {
 				t.Fatal(err)
 			}
 		}

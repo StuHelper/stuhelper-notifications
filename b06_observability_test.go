@@ -133,15 +133,15 @@ func TestMaintenanceStatsAndOperationalObserver(t *testing.T) {
 
 	// Observe target resolution across accessible, inaccessible, and unavailable states.
 	f.src.state = "accessible"
-	if _, err = svc.List(ctx, "alice", "", 10); err != nil {
+	if _, err = svc.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10}); err != nil {
 		t.Fatal(err)
 	}
 	f.src.state = "inaccessible"
-	if _, err = svc.List(ctx, "alice", "", 10); err != nil {
+	if _, err = svc.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10}); err != nil {
 		t.Fatal(err)
 	}
 	f.src.err = context.DeadlineExceeded
-	if _, err = svc.List(ctx, "alice", "", 10); err != nil {
+	if _, err = svc.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10}); err != nil {
 		t.Fatal(err)
 	}
 	f.src.err = nil
@@ -201,7 +201,7 @@ func TestResolveObserverCountsEachDistinctTargetOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := svc.List(ctx, "duplicate-owner", "", 10)
+	page, err := svc.ListFiltered(ctx, "duplicate-owner", n.ListQuery{Limit: 10})
 	if err != nil || len(page.Items) != 2 || len(obs.resolves) != 1 {
 		t.Fatalf("list: %+v %v, observations %+v", page, err, obs.resolves)
 	}

@@ -36,6 +36,10 @@ scenario_tests:
     - b05_updated_at_test.go#TestUpdatedAtMigrationAcceptsPreviousWriter
   NT-02:
     - integration_test.go#TestOwnershipPaginationReadAndTargetState
+    - read_order_test.go#TestBatchReadUsesClockAfterRecipientLock
+    - read_order_test.go#TestSingleReadChecksExpiryAfterRecipientLock
+    - read_order_test.go#TestNotificationMutationsReturnCommittedUnreadSummary
+    - read_order_test.go#TestReadClockSkewAndMigrationPreserveEarliestPossibleReadTime
     - validation_test.go#TestStrictUUIDValidationRejectsNonCanonicalFormatsWith400
     - query_efficiency_test.go#TestReadOnlyPreferencesAndUnreadOnlyMarkUpdates
     - query_efficiency_test.go#TestCursorListUsesCompositeIndexInGenericPlanAndValidatesBounds

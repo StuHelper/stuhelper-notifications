@@ -1019,12 +1019,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 已读状态已保存，重复请求无额外效果 */
-            204: {
+            /** @description 已读状态已提交，返回操作后本人的全部未读统计。重复请求保留首次已读时间。 */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Unread"];
+                };
             };
             /** @description 无效参数 */
             400: {
@@ -1084,12 +1086,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 通知已删除；保留 inbox 去重与修订记录，原事件重放不会恢复该通知 */
-            204: {
+            /** @description 通知已删除，返回操作后本人的全部未读统计。保留投递去重记录，原事件重放不恢复通知。 */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Unread"];
+                };
             };
             /** @description 无效参数 */
             400: {
@@ -1152,12 +1156,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 已读状态已保存，重复请求无额外效果 */
-            204: {
+            /** @description 已读状态已提交，返回操作后本人的全部未读统计，统计范围不受写入筛选限制。 */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Unread"];
+                };
             };
             /** @description 无效参数 */
             400: {

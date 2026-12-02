@@ -85,7 +85,7 @@ func TestTeacherHomepageNotificationPagingUnreadAndBulkRead(t *testing.T) {
 		ByBox:  n.UnreadByBox{Interaction: 1, Review: 2},
 		ByType: n.UnreadByType{Interaction: 1, Business: 2},
 	})
-	request("alice", http.MethodPost, "/read-all?box=review&type=business", 204)
+	request("alice", http.MethodPost, "/read-all?box=review&type=business", 200)
 	readUnread("alice", n.UnreadSummary{
 		Count:  1,
 		ByBox:  n.UnreadByBox{Interaction: 1},
@@ -104,7 +104,7 @@ func TestTeacherHomepageNotificationPagingUnreadAndBulkRead(t *testing.T) {
 	rejection.TitleParams = map[string]string{"request_id": rejection.Target.ID}
 	rejectionID := deliver(t, f, rejection).Recipients[0].ID
 
-	request("alice", http.MethodPost, "/read-all", 204)
+	request("alice", http.MethodPost, "/read-all", 200)
 	readUnread("alice", n.UnreadSummary{})
 	if page := readPage("alice", ""); len(page.Items) != 4 || page.Items[0].ID != rejectionID || page.Items[0].ReadAt == nil {
 		t.Fatalf("unexpected stored notifications after bulk read: %+v", page)

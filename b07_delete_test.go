@@ -110,7 +110,7 @@ func TestDeleteNotificationOwnershipIdempotencyAndNoResurrection(t *testing.T) {
 	}
 	parsedID := uuid.MustParse(sensitiveID)
 	delResp, err := client.DeleteNotificationWithResponse(ctx, parsedID)
-	if err != nil || delResp.StatusCode() != 204 {
+	if err != nil || delResp.StatusCode() != 200 {
 		t.Fatal(err, delResp.StatusCode())
 	}
 
@@ -119,9 +119,9 @@ func TestDeleteNotificationOwnershipIdempotencyAndNoResurrection(t *testing.T) {
 	if err != nil || delAgain.StatusCode() != 404 {
 		t.Fatal(err, delAgain.StatusCode())
 	}
-	unread, err := f.s.Unread(ctx, "alice")
-	if err != nil || unread != 1 || count(t, f, "items") != 1 || count(t, f, "inbox") != 2 || count(t, f, "revisions") != 2 {
-		t.Fatalf("unexpected state after delete: unread=%d items=%d inbox=%d revisions=%d", unread, count(t, f, "items"), count(t, f, "inbox"), count(t, f, "revisions"))
+	unread, err := f.s.UnreadSummary(ctx, "alice")
+	if err != nil || unread.Count != 1 || count(t, f, "items") != 1 || count(t, f, "inbox") != 2 || count(t, f, "revisions") != 2 {
+		t.Fatalf("unexpected state after delete: unread=%d items=%d inbox=%d revisions=%d", unread.Count, count(t, f, "items"), count(t, f, "inbox"), count(t, f, "revisions"))
 	}
 
 	// Replaying the original event returns the original result and does NOT resurrect the deleted notification.
@@ -140,7 +140,7 @@ func TestDeleteNotificationOwnershipIdempotencyAndNoResurrection(t *testing.T) {
 	}
 
 	// Deleting an unread interaction notification allows a subsequent new event to create a fresh notification with count=1.
-	if err = f.s.Delete(ctx, "alice", aggID); err != nil {
+	if _, err = f.s.Delete(ctx, "alice", aggID); err != nil {
 		t.Fatal(err)
 	}
 	nextAgg := delivery("agg-del-2", "interaction")
@@ -148,7 +148,7 @@ func TestDeleteNotificationOwnershipIdempotencyAndNoResurrection(t *testing.T) {
 	if nextRes.Recipients[0].ID == "" || nextRes.Recipients[0].ID == aggID {
 		t.Fatalf("expected fresh notification ID after delete, got %+v", nextRes)
 	}
-	page, err := f.s.List(ctx, "alice", "", 10)
+	page, err := f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10})
 	if err != nil || len(page.Items) != 1 || page.Items[0].Count != 1 {
 		t.Fatalf("unexpected items after fresh delivery: %+v, err=%v", page, err)
 	}

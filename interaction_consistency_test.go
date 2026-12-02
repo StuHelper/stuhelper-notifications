@@ -89,7 +89,7 @@ func TestClockSkewAndPreLockTimestampSamplingDoNotSplitInteractionAggregate(t *t
 	if g1Err != nil {
 		t.Fatal(g1Err)
 	}
-	page, err := syncedSvc.List(ctx, "alice", "", 10)
+	page, err := syncedSvc.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10})
 	if err != nil || len(page.Items) != 1 {
 		t.Fatal(page, err)
 	}
@@ -167,7 +167,7 @@ func TestInteractionSubjectIsolationAndLikeToggleDeduplication(t *testing.T) {
 	}
 
 	// Even after marking the like notification read, Bob toggling re-like again (rev=5) must not create a new unread item.
-	if err := f.s.MarkRead(ctx, "alice", likeRes.Recipients[0].ID); err != nil {
+	if _, err := f.s.MarkRead(ctx, "alice", likeRes.Recipients[0].ID); err != nil {
 		t.Fatal(err)
 	}
 	relikeAfterRead := likeEv
@@ -177,9 +177,9 @@ func TestInteractionSubjectIsolationAndLikeToggleDeduplication(t *testing.T) {
 	if afterReadRes.Recipients[0].ID != "" || afterReadRes.Recipients[0].SuppressionReason != n.SuppressionDuplicateInteraction {
 		t.Fatalf("re-like after read created spam notification: %+v", afterReadRes)
 	}
-	unread, err := f.s.Unread(ctx, "alice")
-	if err != nil || unread != 1 { // only replyRes remains unread
-		t.Fatalf("unexpected unread count %d, err=%v", unread, err)
+	unread, err := f.s.UnreadSummary(ctx, "alice")
+	if err != nil || unread.Count != 1 { // only replyRes remains unread
+		t.Fatalf("unexpected unread count %d, err=%v", unread.Count, err)
 	}
 }
 
@@ -195,7 +195,7 @@ func TestLegacyLikeReplayAndMigration(t *testing.T) {
 	}
 	// The previous writer accepted root target subjects and stored the canonical event digest.
 	repo := &postgres.Repository{DB: f.db}
-	before, err := repo.Consume(ctx, old, fmt.Sprintf("%x", sha256.Sum256(raw)), f.now, time.Hour)
+	before, err := repo.Consume(ctx, old, fmt.Sprintf("%x", sha256.Sum256(raw)), func() time.Time { return f.now }, time.Hour)
 	if err != nil || before.Recipients[0].ID == "" {
 		t.Fatal(before, err)
 	}
@@ -227,7 +227,7 @@ func TestLegacyLikeReplayAndMigration(t *testing.T) {
 	if _, err = f.s.Consume(ctx, old); !errors.Is(err, n.ErrInput) {
 		t.Fatalf("new invalid root: %v", err)
 	}
-	if err = f.s.MarkRead(ctx, "alice", saved.Recipients[0].ID); err != nil {
+	if _, err = f.s.MarkRead(ctx, "alice", saved.Recipients[0].ID); err != nil {
 		t.Fatal(err)
 	}
 	independent.ID = "later"

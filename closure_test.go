@@ -127,16 +127,16 @@ func TestAccountClosureDeletesPersonalDataBlocksResurrectionAndEnforcesHTTP(t *t
 
 	// All user-facing operations and HTTP routes reject closed owners with 403 Forbidden and write nothing.
 	on := true
-	if _, e = f.s.List(ctx, "alice", "", 10); !errors.Is(e, n.ErrForbidden) {
+	if _, e = f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10}); !errors.Is(e, n.ErrForbidden) {
 		t.Fatal(e)
 	}
-	if _, e = f.s.Unread(ctx, "alice"); !errors.Is(e, n.ErrForbidden) {
+	if _, e = f.s.UnreadSummary(ctx, "alice"); !errors.Is(e, n.ErrForbidden) {
 		t.Fatal(e)
 	}
-	if e = f.s.MarkRead(ctx, "alice", aliceItemID); !errors.Is(e, n.ErrForbidden) {
+	if _, e = f.s.MarkRead(ctx, "alice", aliceItemID); !errors.Is(e, n.ErrForbidden) {
 		t.Fatal(e)
 	}
-	if e = f.s.MarkAllRead(ctx, "alice"); !errors.Is(e, n.ErrForbidden) {
+	if _, e = f.s.MarkAllReadFiltered(ctx, "alice", n.ReadFilter{}); !errors.Is(e, n.ErrForbidden) {
 		t.Fatal(e)
 	}
 	if _, e = f.s.Preferences(ctx, "alice"); !errors.Is(e, n.ErrForbidden) {

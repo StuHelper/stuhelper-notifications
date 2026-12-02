@@ -141,7 +141,7 @@ func TestOwnershipPaginationReadAndTargetState(t *testing.T) {
 	seen := map[string]bool{}
 	cursor := ""
 	for {
-		p, e := f.s.List(ctx, "alice", cursor, 2)
+		p, e := f.s.ListFiltered(ctx, "alice", n.ListQuery{Cursor: cursor, Limit: 2})
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -160,29 +160,29 @@ func TestOwnershipPaginationReadAndTargetState(t *testing.T) {
 		t.Fatal(seen)
 	}
 	for _, limit := range []int{0, 101} {
-		if _, e := f.s.List(ctx, "alice", "", limit); !errors.Is(e, n.ErrInput) {
+		if _, e := f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: limit}); !errors.Is(e, n.ErrInput) {
 			t.Fatal(e)
 		}
 	}
-	if _, e := f.s.List(ctx, "alice", "garbage", 2); !errors.Is(e, n.ErrInput) {
+	if _, e := f.s.ListFiltered(ctx, "alice", n.ListQuery{Cursor: "garbage", Limit: 2}); !errors.Is(e, n.ErrInput) {
 		t.Fatal(e)
 	}
-	if _, e := f.s.List(ctx, "", "", 2); !errors.Is(e, n.ErrUnauthenticated) {
+	if _, e := f.s.ListFiltered(ctx, "", n.ListQuery{Limit: 2}); !errors.Is(e, n.ErrUnauthenticated) {
 		t.Fatal(e)
 	}
-	p, e := f.s.List(ctx, "bob", "", 100)
+	p, e := f.s.ListFiltered(ctx, "bob", n.ListQuery{Limit: 100})
 	if e != nil || len(p.Items) != 0 {
 		t.Fatal(p, e)
 	}
-	if e = f.s.MarkRead(ctx, "bob", ids[0]); !errors.Is(e, n.ErrNotFound) {
+	if _, e = f.s.MarkRead(ctx, "bob", ids[0]); !errors.Is(e, n.ErrNotFound) {
 		t.Fatal(e)
 	}
-	unread, e := f.s.Unread(ctx, "alice")
-	if e != nil || unread != 5 {
+	unread, e := f.s.UnreadSummary(ctx, "alice")
+	if e != nil || unread.Count != 5 {
 		t.Fatal(unread, e)
 	}
 	for range 2 {
-		if e = f.s.MarkRead(ctx, "alice", ids[0]); e != nil {
+		if _, e = f.s.MarkRead(ctx, "alice", ids[0]); e != nil {
 			t.Fatal(e)
 		}
 		f.now = f.now.Add(time.Minute)
@@ -194,26 +194,26 @@ func TestOwnershipPaginationReadAndTargetState(t *testing.T) {
 	if !read.Equal(f.now.Add(-2 * time.Minute)) {
 		t.Fatal("read timestamp changed on replay")
 	}
-	unread, e = f.s.Unread(ctx, "alice")
-	if e != nil || unread != 4 {
+	unread, e = f.s.UnreadSummary(ctx, "alice")
+	if e != nil || unread.Count != 4 {
 		t.Fatal(unread, e)
 	}
 	for range 2 {
-		if e = f.s.MarkAllRead(ctx, "alice"); e != nil {
+		if _, e = f.s.MarkAllReadFiltered(ctx, "alice", n.ReadFilter{}); e != nil {
 			t.Fatal(e)
 		}
 	}
-	unread, e = f.s.Unread(ctx, "alice")
-	if e != nil || unread != 0 {
+	unread, e = f.s.UnreadSummary(ctx, "alice")
+	if e != nil || unread.Count != 0 {
 		t.Fatal(unread, e)
 	}
 	f.src.state = "inaccessible"
-	p, e = f.s.List(ctx, "alice", "", 100)
+	p, e = f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 100})
 	if e != nil || p.Items[0].TargetStatus != "inaccessible" {
 		t.Fatal(p, e)
 	}
 	f.src.err = context.DeadlineExceeded
-	p, e = f.s.List(ctx, "alice", "", 100)
+	p, e = f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 100})
 	if e != nil || p.Items[0].TargetStatus != "unavailable" {
 		t.Fatal(p, e)
 	}
@@ -286,7 +286,7 @@ func TestConcurrentDeliveryAggregationPreferencesAndCleanup(t *testing.T) {
 	if v.Recipients[0].ID == id {
 		t.Fatal("window boundary aggregated")
 	}
-	if e := f.s.MarkRead(ctx, "alice", v.Recipients[0].ID); e != nil {
+	if _, e := f.s.MarkRead(ctx, "alice", v.Recipients[0].ID); e != nil {
 		t.Fatal(e)
 	}
 	next := deliver(t, f, delivery("after-read", "interaction"))
@@ -399,7 +399,7 @@ func TestDeliveryRollbackAndRetentionBoundary(t *testing.T) {
 	if e != nil || removed != 1 || count(t, f, "items") != 1 {
 		t.Fatal("retention", removed, e)
 	}
-	p, e := f.s.List(ctx, "alice", "", 100)
+	p, e := f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 100})
 	if e != nil || len(p.Items) != 1 {
 		t.Fatal(p, e)
 	}
@@ -428,7 +428,7 @@ func TestAggregationSeparatesTargetsParametersAndRecipients(t *testing.T) {
 	if count(t, f, "items") != 5 {
 		t.Fatal("wrong aggregation")
 	}
-	p, e := f.s.List(ctx, "bob", "", 100)
+	p, e := f.s.ListFiltered(ctx, "bob", n.ListQuery{Limit: 100})
 	if e != nil || len(p.Items) != 1 {
 		t.Fatal(p, e)
 	}

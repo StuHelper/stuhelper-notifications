@@ -87,6 +87,14 @@ BEGIN
   ALTER TABLE notifications.items ADD CONSTRAINT items_updated_at_check CHECK (updated_at >= created_at);
  END IF;
 END $$;
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint
+    WHERE conrelid='notifications.items'::regclass AND conname='items_read_time_check') THEN
+  UPDATE notifications.items SET read_at=created_at WHERE read_at<created_at;
+  ALTER TABLE notifications.items ADD CONSTRAINT items_read_time_check CHECK (read_at >= created_at);
+ END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS items_owner_updated_cursor ON notifications.items(owner,updated_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS items_owner_cursor ON notifications.items(owner,created_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS items_owner_box_updated_cursor ON notifications.items(owner,box,updated_at DESC,id DESC);

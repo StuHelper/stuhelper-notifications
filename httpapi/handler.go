@@ -156,29 +156,25 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			failure(w, n.ErrInput)
 			return
 		}
-		e = h.Service.MarkAllReadFiltered(ctx, owner, n.ReadFilter{Box: box, Type: kind})
+		out, e = h.Service.MarkAllReadFiltered(ctx, owner, n.ReadFilter{Box: box, Type: kind})
 	case r.Method == http.MethodPost && isSingleRead:
 		if !emptyQuery(r.URL.RawQuery) {
 			failure(w, n.ErrInput)
 			return
 		}
-		e = h.Service.MarkRead(ctx, owner, readID)
+		out, e = h.Service.MarkRead(ctx, owner, readID)
 	case r.Method == http.MethodDelete && singleItemPath(path):
 		if !emptyQuery(r.URL.RawQuery) {
 			failure(w, n.ErrInput)
 			return
 		}
-		e = h.Service.Delete(ctx, owner, strings.TrimPrefix(path, "/"))
+		out, e = h.Service.Delete(ctx, owner, strings.TrimPrefix(path, "/"))
 
 	default:
 		e = n.ErrNotFound
 	}
 	if e != nil {
 		failure(w, e)
-		return
-	}
-	if out == nil {
-		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

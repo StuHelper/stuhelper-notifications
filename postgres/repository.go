@@ -184,9 +184,8 @@ func (r *Repository) ensureOpenOwner(ctx context.Context, owner string) error {
 }
 
 var (
-	_ n.AccountCloser             = (*Repository)(nil)
-	_ n.Repository                = (*Repository)(nil)
-	_ n.ClockedConsumerRepository = (*Repository)(nil)
+	_ n.AccountCloser = (*Repository)(nil)
+	_ n.Repository    = (*Repository)(nil)
 )
 
 type receiptReader interface {
@@ -223,14 +222,7 @@ func (r *Repository) ReplayDelivery(ctx context.Context, source, id, hash string
 	}
 	return readDeliveryReceipt(ctx, db, source, id, hash)
 }
-func (r *Repository) Consume(ctx context.Context, d n.Event, hash string, now time.Time, window time.Duration) (n.Result, error) {
-	return r.ConsumeWithClock(ctx, d, hash, func() time.Time { return now }, window)
-}
-
-func (r *Repository) ConsumeWithClock(ctx context.Context, d n.Event, hash string, nowFn func() time.Time, window time.Duration) (n.Result, error) {
-	if nowFn == nil {
-		nowFn = time.Now
-	}
+func (r *Repository) Consume(ctx context.Context, d n.Event, hash string, nowFn func() time.Time, window time.Duration) (n.Result, error) {
 	db, e := r.db()
 	if e != nil {
 		return n.Result{}, e
@@ -362,9 +354,6 @@ func writeNotification(ctx context.Context, tx *sql.Tx, d n.Event, result n.Reci
 	}
 	return result, nil
 }
-func (r *Repository) List(ctx context.Context, owner string, c n.Cursor, limit int, cutoffs n.RetentionCutoffs) ([]n.Notification, error) {
-	return r.ListFiltered(ctx, owner, n.ListQuery{}, c, limit, cutoffs)
-}
 func (r *Repository) ListFiltered(ctx context.Context, owner string, q n.ListQuery, c n.Cursor, limit int, cutoffs n.RetentionCutoffs) ([]n.Notification, error) {
 	db, e := r.db()
 	if e != nil {
@@ -428,11 +417,6 @@ func (r *Repository) ListFiltered(ctx context.Context, owner string, q n.ListQue
 	}
 	return out, safe(rows.Err())
 }
-func (r *Repository) Unread(ctx context.Context, owner string, unreadCutoff time.Time) (int64, error) {
-	summary, e := r.UnreadSummary(ctx, owner, unreadCutoff)
-	return summary.Count, e
-}
-
 func (r *Repository) UnreadSummary(ctx context.Context, owner string, unreadCutoff time.Time) (n.UnreadSummary, error) {
 	db, e := r.db()
 	if e != nil {
@@ -441,7 +425,15 @@ func (r *Repository) UnreadSummary(ctx context.Context, owner string, unreadCuto
 	if e = r.ensureOpenOwner(ctx, owner); e != nil {
 		return n.UnreadSummary{}, e
 	}
-	rows, e := db.QueryContext(ctx, `SELECT box,type,count(*) FROM notifications.items WHERE owner=$1 AND read_at IS NULL AND created_at > $2 GROUP BY box,type`, owner, unreadCutoff)
+	return unreadSummary(ctx, db, owner, unreadCutoff)
+}
+
+type unreadReader interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+func unreadSummary(ctx context.Context, reader unreadReader, owner string, cutoff time.Time) (n.UnreadSummary, error) {
+	rows, e := reader.QueryContext(ctx, `SELECT box,type,count(*) FROM notifications.items WHERE owner=$1 AND read_at IS NULL AND created_at > $2 GROUP BY box,type`, owner, cutoff)
 	if e != nil {
 		return n.UnreadSummary{}, safe(e)
 	}
@@ -477,106 +469,81 @@ func (r *Repository) UnreadSummary(ctx context.Context, owner string, unreadCuto
 	}
 	return out, safe(rows.Err())
 }
-func (r *Repository) MarkRead(ctx context.Context, owner, id string, now time.Time, cutoffs n.RetentionCutoffs) error {
+
+// updateInbox serializes a recipient's write and unread summary with delivery and closure.
+func (r *Repository) updateInbox(ctx context.Context, owner string, clock n.RetentionClock, mutate func(*sql.Tx, time.Time, n.RetentionCutoffs) error) (n.UnreadSummary, error) {
 	db, e := r.db()
 	if e != nil {
-		return e
+		return n.UnreadSummary{}, e
 	}
 	tx, e := db.BeginTx(ctx, nil)
 	if e != nil {
-		return safe(e)
+		return n.UnreadSummary{}, safe(e)
 	}
 	defer tx.Rollback()
 	closed, _, e := lockOwner(ctx, tx, owner)
 	if e != nil {
-		return safe(e)
+		return n.UnreadSummary{}, safe(e)
 	}
 	if closed {
-		return n.ErrForbidden
+		return n.UnreadSummary{}, n.ErrForbidden
 	}
-	var exists bool
-	e = tx.QueryRowContext(ctx, `WITH updated AS (
-  UPDATE notifications.items SET read_at=$3
+	now, cutoffs := clock()
+	if e = mutate(tx, now, cutoffs); e != nil {
+		return n.UnreadSummary{}, e
+	}
+	summary, e := unreadSummary(ctx, tx, owner, cutoffs.Unread)
+	if e != nil {
+		return n.UnreadSummary{}, e
+	}
+	if e = tx.Commit(); e != nil {
+		return n.UnreadSummary{}, safe(e)
+	}
+	return summary, nil
+}
+
+func (r *Repository) MarkRead(ctx context.Context, owner, id string, clock n.RetentionClock) (n.UnreadSummary, error) {
+	return r.updateInbox(ctx, owner, clock, func(tx *sql.Tx, now time.Time, cutoffs n.RetentionCutoffs) error {
+		var exists bool
+		e := tx.QueryRowContext(ctx, `WITH updated AS (
+  UPDATE notifications.items SET read_at=greatest($3,created_at)
   WHERE owner=$1 AND id=$2::uuid AND read_at IS NULL AND created_at > $4
   RETURNING id
  )
  SELECT EXISTS(SELECT 1 FROM updated)
      OR EXISTS(SELECT 1 FROM notifications.items WHERE owner=$1 AND id=$2::uuid AND read_at > $5)`,
-		owner, id, now, cutoffs.Unread, cutoffs.Read).Scan(&exists)
-	if e == nil && !exists {
-		return n.ErrNotFound
-	}
-
-	if e != nil {
-		return safe(e)
-	}
-	return safe(tx.Commit())
+			owner, id, now, cutoffs.Unread, cutoffs.Read).Scan(&exists)
+		if e != nil {
+			return safe(e)
+		}
+		if !exists {
+			return n.ErrNotFound
+		}
+		return nil
+	})
 }
-func (r *Repository) MarkAllRead(ctx context.Context, owner string, now, unreadCutoff time.Time) error {
-	return r.MarkAllReadFiltered(ctx, owner, n.ReadFilter{}, now, unreadCutoff)
+func (r *Repository) MarkAllReadFiltered(ctx context.Context, owner string, filter n.ReadFilter, clock n.RetentionClock) (n.UnreadSummary, error) {
+	return r.updateInbox(ctx, owner, clock, func(tx *sql.Tx, now time.Time, cutoffs n.RetentionCutoffs) error {
+		clauses := []string{"owner=$1", "read_at IS NULL", "created_at > $3"}
+		args := []any{owner, now, cutoffs.Unread}
+		if filter.Box != "" {
+			args = append(args, filter.Box)
+			clauses = append(clauses, fmt.Sprintf("box=$%d", len(args)))
+		}
+		if filter.Type != "" {
+			args = append(args, filter.Type)
+			clauses = append(clauses, fmt.Sprintf("type=$%d", len(args)))
+		}
+		query := "UPDATE notifications.items SET read_at=greatest($2,created_at) WHERE " + strings.Join(clauses, " AND ")
+		_, e := tx.ExecContext(ctx, query, args...)
+		return safe(e)
+	})
 }
-func (r *Repository) MarkAllReadFiltered(ctx context.Context, owner string, filter n.ReadFilter, now, unreadCutoff time.Time) error {
-	db, e := r.db()
-	if e != nil {
-		return e
-	}
-	tx, e := db.BeginTx(ctx, nil)
-	if e != nil {
-		return safe(e)
-	}
-	defer tx.Rollback()
-	closed, _, e := lockOwner(ctx, tx, owner)
-	if closed {
-		return n.ErrForbidden
-	}
-	if e != nil {
-		return safe(e)
-	}
-	clauses := []string{"owner=$1", "read_at IS NULL", "created_at > $3"}
-	args := []any{owner, now, unreadCutoff}
-	if filter.Box != "" {
-		args = append(args, filter.Box)
-		clauses = append(clauses, fmt.Sprintf("box=$%d", len(args)))
-	}
-	if filter.Type != "" {
-		args = append(args, filter.Type)
-		clauses = append(clauses, fmt.Sprintf("type=$%d", len(args)))
-	}
-	query := fmt.Sprintf("UPDATE notifications.items SET read_at=$2 WHERE %s", strings.Join(clauses, " AND "))
-	if _, e = tx.ExecContext(ctx, query, args...); e != nil {
-		return safe(e)
-	}
-	return safe(tx.Commit())
-}
-func (r *Repository) Delete(ctx context.Context, owner, id string) error {
-	db, e := r.db()
-	if e != nil {
-		return e
-	}
-	tx, e := db.BeginTx(ctx, nil)
-	if e != nil {
-		return safe(e)
-	}
-	defer tx.Rollback()
-	closed, _, e := lockOwner(ctx, tx, owner)
-	if closed {
-		return n.ErrForbidden
-	}
-	if e != nil {
-		return safe(e)
-	}
-	result, e := tx.ExecContext(ctx, `DELETE FROM notifications.items WHERE owner=$1 AND id=$2::uuid`, owner, id)
-	if e != nil {
-		return safe(e)
-	}
-	affected, e := result.RowsAffected()
-	if e != nil {
-		return safe(e)
-	}
-	if affected == 0 {
-		return n.ErrNotFound
-	}
-	return safe(tx.Commit())
+func (r *Repository) Delete(ctx context.Context, owner, id string, clock n.RetentionClock) (n.UnreadSummary, error) {
+	return r.updateInbox(ctx, owner, clock, func(tx *sql.Tx, _ time.Time, _ n.RetentionCutoffs) error {
+		var deleted string
+		return safe(tx.QueryRowContext(ctx, `DELETE FROM notifications.items WHERE owner=$1 AND id=$2::uuid RETURNING id`, owner, id).Scan(&deleted))
+	})
 }
 func (r *Repository) Preferences(ctx context.Context, owner string) (n.Preferences, error) {
 	db, err := r.db()
