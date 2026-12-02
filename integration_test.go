@@ -39,6 +39,8 @@ type fixture struct {
 	now     time.Time
 }
 
+const grantMaintenanceFunctions = `GRANT EXECUTE ON FUNCTION notifications.mark_closure_completed(text,text,timestamptz), notifications.prune_closure_markers(integer), notifications.prune_inbox_details(integer) TO `
+
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	return setupDatabase(t, nil)
@@ -85,6 +87,9 @@ func setupDatabase(t *testing.T, initialize func(*sql.DB)) *fixture {
 	}
 	_, e = owner.Exec("CREATE ROLE " + role + " LOGIN; REVOKE ALL ON SCHEMA public FROM PUBLIC; GRANT USAGE ON SCHEMA notifications TO " + role + "; GRANT SELECT,INSERT,UPDATE,DELETE ON notifications.items,notifications.preferences TO " + role + "; GRANT SELECT,INSERT,UPDATE ON notifications.revisions TO " + role + "; GRANT SELECT,INSERT ON notifications.inbox,notifications.closed_owners,notifications.like_subjects TO " + role + "; CREATE SCHEMA foreign_data; CREATE TABLE foreign_data.secret(value text)")
 	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = owner.Exec(grantMaintenanceFunctions + role); e != nil {
 		t.Fatal(e)
 	}
 	runtimeCfg := ownerCfg.Copy()

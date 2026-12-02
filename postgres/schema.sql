@@ -4,6 +4,32 @@ CREATE TABLE IF NOT EXISTS notifications.closed_owners (
  closure_id text NOT NULL,
  closed_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE notifications.closed_owners ADD COLUMN IF NOT EXISTS closure_completed_at timestamptz;
+CREATE INDEX IF NOT EXISTS closed_owners_expiry ON notifications.closed_owners
+ ((((closure_completed_at AT TIME ZONE 'UTC') + interval '12 months') AT TIME ZONE 'UTC'),owner)
+ WHERE closure_completed_at IS NOT NULL;
+CREATE OR REPLACE FUNCTION notifications.mark_closure_completed(p_owner text,p_id text,p_at timestamptz)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+ WITH marked AS (
+  UPDATE notifications.closed_owners SET closure_completed_at=p_at
+  WHERE owner=p_owner AND closure_id=p_id AND p_at >= closed_at
+    AND (closure_completed_at IS NULL OR closure_completed_at=p_at)
+  RETURNING 1
+ ) SELECT EXISTS(SELECT 1 FROM marked);
+$$;
+CREATE OR REPLACE FUNCTION notifications.prune_closure_markers(p_limit integer)
+RETURNS bigint LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+ WITH due AS (
+  SELECT owner FROM notifications.closed_owners
+  WHERE closure_completed_at IS NOT NULL
+    AND ((closure_completed_at AT TIME ZONE 'UTC') + interval '12 months') AT TIME ZONE 'UTC' <= statement_timestamp()
+  ORDER BY (((closure_completed_at AT TIME ZONE 'UTC') + interval '12 months') AT TIME ZONE 'UTC'),owner
+  LIMIT least(greatest(p_limit,0),1000) FOR UPDATE SKIP LOCKED
+ ), deleted AS (
+  DELETE FROM notifications.closed_owners USING due WHERE closed_owners.owner=due.owner RETURNING 1
+ ) SELECT count(*) FROM deleted;
+$$;
+REVOKE ALL ON FUNCTION notifications.mark_closure_completed(text,text,timestamptz),notifications.prune_closure_markers(integer) FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS notifications.preferences (
  owner text PRIMARY KEY,
  reply_enabled boolean NOT NULL DEFAULT true,
@@ -139,6 +165,18 @@ ALTER TABLE notifications.inbox DROP CONSTRAINT IF EXISTS inbox_result_check;
 ALTER TABLE notifications.inbox ADD CONSTRAINT inbox_result_check
  CHECK (result IS NULL OR (jsonb_typeof(result)='object' AND (result ? 'recipients') AND jsonb_typeof(result->'recipients')='array' AND jsonb_array_length(result->'recipients') BETWEEN 1 AND 20));
 CREATE INDEX IF NOT EXISTS inbox_expiry ON notifications.inbox(consumed_at,source,event_id) WHERE result IS NOT NULL;
+CREATE OR REPLACE FUNCTION notifications.prune_inbox_details(p_limit integer)
+RETURNS bigint LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+ WITH due AS (
+  SELECT source,event_id FROM notifications.inbox
+  WHERE result IS NOT NULL AND consumed_at < statement_timestamp() - interval '2160 hours'
+  ORDER BY consumed_at,source,event_id LIMIT least(greatest(p_limit,0),1000) FOR UPDATE SKIP LOCKED
+ ), pruned AS (
+  UPDATE notifications.inbox i SET result=NULL FROM due
+  WHERE i.source=due.source AND i.event_id=due.event_id RETURNING 1
+ ) SELECT count(*) FROM pruned;
+$$;
+REVOKE ALL ON FUNCTION notifications.prune_inbox_details(integer) FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS notifications.revisions (
  source text NOT NULL,
  subject text NOT NULL,

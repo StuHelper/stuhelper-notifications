@@ -272,8 +272,3 @@ func (s *Service) CloseAccount(ctx context.Context, owner, closureID string) err
 	}
 	return closer.CloseAccount(ctx, owner, closureID, s.now().UTC())
 }
-
-// CloseOwner is an alias for CloseAccount matching owner-key closure callers.
-func (s *Service) CloseOwner(ctx context.Context, owner, closureID string) error {
-	return s.CloseAccount(ctx, owner, closureID)
-}

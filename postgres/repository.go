@@ -133,9 +133,14 @@ func (r *Repository) CheckRuntime(ctx context.Context) error {
 			return n.UnavailableError{Reason: n.ReasonRuntimeMissingDelete}
 		}
 	}
-	var canDelete bool
-	if e = r.DB.QueryRowContext(ctx, `SELECT has_table_privilege(current_user,'notifications.items','DELETE')`).Scan(&canDelete); e != nil || !canDelete {
-		return n.ErrUnavailable
+	for _, function := range []string{"prune_inbox_details(integer)", "mark_closure_completed(text,text,timestamptz)", "prune_closure_markers(integer)"} {
+		var allowed bool
+		if e = db.QueryRowContext(ctx, `SELECT has_function_privilege(current_user,$1,'EXECUTE')`, "notifications."+function).Scan(&allowed); e != nil {
+			return safe(e)
+		}
+		if !allowed {
+			return n.UnavailableError{Reason: n.ReasonRuntimeMissingExecute}
+		}
 	}
 	return nil
 }
@@ -650,24 +655,6 @@ func (r *Repository) Cleanup(ctx context.Context, cutoffs n.RetentionCutoffs, li
   ORDER BY overdue_order,id LIMIT $3
  )
  DELETE FROM notifications.items USING expired WHERE items.id=expired.id`, cutoffs.Read, cutoffs.Unread, limit)
-	if e != nil {
-		return 0, safe(e)
-	}
-	count, e := result.RowsAffected()
-	return count, safe(e)
-}
-
-// CleanupInboxDetails prunes recipient delivery details from completed inbox receipts
-// older than before using a dedicated maintenance database connection, while retaining
-// (source, event_id, fingerprint) deduplication records.
-func CleanupInboxDetails(ctx context.Context, db *sql.DB, before time.Time, limit int) (int64, error) {
-	if db == nil {
-		return 0, n.ErrUnavailable
-	}
-	if limit < 1 || limit > 10000 {
-		return 0, n.ErrInput
-	}
-	result, e := db.ExecContext(ctx, `WITH expired AS (SELECT source,event_id FROM notifications.inbox WHERE result IS NOT NULL AND consumed_at<$1 ORDER BY consumed_at,source,event_id LIMIT $2 FOR UPDATE SKIP LOCKED) UPDATE notifications.inbox i SET result=NULL FROM expired e WHERE i.source=e.source AND i.event_id=e.event_id`, before, limit)
 	if e != nil {
 		return 0, safe(e)
 	}

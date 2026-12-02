@@ -194,9 +194,11 @@ relay 负责校验 CloudEvents 1.0、JSON 内容类型、获准来源、事件�
 
 ## 回执保留与迁移
 
-回执保存来源、事件 ID、subject、revision、映射摘要、消费时间和逐人投递结果。独立维护身份按已确认的 90 天保留期计算截止时间，再调用 `CleanupInboxDetails` 分批清空 `result`。回执键和摘要继续抑制重复投递。详情过期后，重放返回 `Ignored`。
+回执保存来源、事件 ID、subject、revision、映射摘要、消费时间和逐人投递结果。宿主定期调用 `PruneInboxDetails` 清空完成已超过 90 天的 `result`。每批最多 1000 条，跳过锁定行。回执键和摘要继续抑制重复投递。详情过期后，重放返回 `Ignored`。
 
 业务账号注销在同一事务删除本人的通知、偏好及点赞去重数据，并写入 `closed_owners` 阻止重新投递和读取。相同 `closureID` 重试幂等成功，不同 `closureID` 返回 `idempotency_conflict`。
+
+宿主在注销最终完成时记录实际完成时间。已完成记录按 UTC 满 12 个自然月后可分批删除，未完成和未到期的标记继续有效。重复确认只能使用相同的注销编号和时间。
 
 `MaintenanceStats` 返回过期条目数量、最早过期条目的创建时间及回执、修订表的估算行数。见 [数据库授权](https://github.com/StuHelper/stuhelper-notifications/blob/develop/README.md#数据库授权)。
 
@@ -242,6 +244,6 @@ Catalog 在审批通过或拒绝时持久化结果事件。站内通知仅发送
 | NT-08 | 同一事件重放返回原结果，忽略旧修订，重复点赞不会重复通知 |
 | NT-09 | 同一事件的收件人去重，逐人应用偏好，整批原子写入 |
 | NT-11 | 教师主页决定只通知申请人，纳入分页、未读统计和批量标记已读 |
-| PC-07 | 账号注销清理个人通知与偏好，并阻止延迟投递 |
+| PC-07 | 账号注销清理个人通知与偏好，阻止迟到及并发投递。已完成满 12 个月的标记按批清理 |
 
 实际测试函数在 [module.yaml](https://github.com/StuHelper/stuhelper-notifications/blob/develop/module.yaml) 的 `scenario_tests` 登记。生产与独立 CI 情况见 [实施与验证](https://github.com/StuHelper/stuhelper-notifications/blob/develop/README.md#实施与验证)。

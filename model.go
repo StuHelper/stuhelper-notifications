@@ -32,6 +32,7 @@ const (
 	ReasonRuntimeMissingReadWrite = "runtime_missing_select_insert"
 	ReasonRuntimeMissingUpdate    = "runtime_missing_update"
 	ReasonRuntimeMissingDelete    = "runtime_missing_delete"
+	ReasonRuntimeMissingExecute   = "runtime_missing_execute"
 	ReasonResolveTimeout          = "resolve_timeout"
 	ReasonResolveCanceled         = "resolve_canceled"
 	ReasonResolveError            = "resolve_error"

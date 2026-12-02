@@ -70,6 +70,8 @@ scenario_tests:
     - closure_test.go#TestInboxDetailRetentionCleanupAndLegacyUpgrade
   PC-07:
     - closure_test.go#TestAccountClosureDeletesPersonalDataBlocksResurrectionAndEnforcesHTTP
+    - closure_maintenance_test.go#TestClosureMarkerExpiresFromDurableCompletion
+    - closure_maintenance_test.go#TestDelayedDeliveryAndAccountClosureShareRecipientLock
   NT-07:
     - target_titles_test.go#TestNotificationNamesAreCurrentBoundedAndNeverPersisted
     - target_titles_test.go#TestCommentContextIDAndReasonCodeReadBehavior
