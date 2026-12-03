@@ -32,6 +32,7 @@ const (
 	ReasonRuntimeMissingReadWrite = "runtime_missing_select_insert"
 	ReasonRuntimeMissingUpdate    = "runtime_missing_update"
 	ReasonRuntimeMissingDelete    = "runtime_missing_delete"
+	ReasonRuntimeMissingExecute   = "runtime_missing_execute"
 	ReasonResolveTimeout          = "resolve_timeout"
 	ReasonResolveCanceled         = "resolve_canceled"
 	ReasonResolveError            = "resolve_error"
@@ -152,6 +153,25 @@ type Event struct {
 	Target      Target
 	TitleKey    string
 	TitleParams map[string]string
+	// Presentations provides recipient-specific titles and targets for a single business result.
+	Presentations map[string]Presentation `json:",omitempty"`
+}
+
+type Presentation struct {
+	Target      Target
+	TitleKey    string
+	TitleParams map[string]string
+}
+
+func (d Event) PresentationFor(recipient string) Presentation {
+	if p, ok := d.Presentations[recipient]; ok {
+		return p
+	}
+	return d.defaultPresentation()
+}
+
+func (d Event) defaultPresentation() Presentation {
+	return Presentation{Target: d.Target, TitleKey: d.TitleKey, TitleParams: d.TitleParams}
 }
 
 const (
@@ -187,20 +207,20 @@ type Cursor struct {
 	UnreadOnly bool      `json:"unread_only,omitempty"`
 }
 type Repository interface {
-	Consume(context.Context, Event, string, time.Time, time.Duration) (Result, error)
-	List(context.Context, string, Cursor, int, RetentionCutoffs) ([]Notification, error)
+	Consume(context.Context, Event, string, func() time.Time, time.Duration) (Result, error)
 	ListFiltered(context.Context, string, ListQuery, Cursor, int, RetentionCutoffs) ([]Notification, error)
-	Unread(context.Context, string, time.Time) (int64, error)
 	UnreadSummary(context.Context, string, time.Time) (UnreadSummary, error)
-	MarkRead(context.Context, string, string, time.Time, RetentionCutoffs) error
-	MarkAllRead(context.Context, string, time.Time, time.Time) error
-	MarkAllReadFiltered(context.Context, string, ReadFilter, time.Time, time.Time) error
-	Delete(context.Context, string, string) error
+	MarkRead(context.Context, string, string, RetentionClock) (UnreadSummary, error)
+	MarkAllReadFiltered(context.Context, string, ReadFilter, RetentionClock) (UnreadSummary, error)
+	Delete(context.Context, string, string, RetentionClock) (UnreadSummary, error)
 	Preferences(context.Context, string) (Preferences, error)
 	UpdatePreferences(context.Context, string, PreferencesUpdate) (Preferences, error)
 	Cleanup(context.Context, RetentionCutoffs, int) (int64, error)
 	MaintenanceStats(context.Context, RetentionCutoffs) (MaintenanceStats, error)
 }
+
+// RetentionClock samples the operation time and cutoffs after locking the recipient.
+type RetentionClock func() (time.Time, RetentionCutoffs)
 
 // AccountCloser permanently removes personal notifications and preferences while
 // recording an owner closure fence in the same transaction.
@@ -208,11 +228,6 @@ type AccountCloser interface {
 	CloseAccount(context.Context, string, string, time.Time) error
 }
 
-// ClockedConsumerRepository allows sampling the event timestamp after acquiring
-// database locks so concurrent deliveries never observe inverted timestamps.
-type ClockedConsumerRepository interface {
-	ConsumeWithClock(context.Context, Event, string, func() time.Time, time.Duration) (Result, error)
-}
 type MaintenanceStats struct {
 	ExpiredItems          int64      `json:"expired_items"`
 	OldestExpiredAt       *time.Time `json:"oldest_expired_at"`

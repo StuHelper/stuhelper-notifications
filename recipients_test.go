@@ -103,7 +103,7 @@ func TestConsumeRecipientsBoundsAndAllDelivered(t *testing.T) {
 			t.Fatal(entry)
 		}
 		ids[entry.ID] = true
-		page, err := f.s.List(ctx, entry.Recipient, "", 100)
+		page, err := f.s.ListFiltered(ctx, entry.Recipient, n.ListQuery{Limit: 100})
 		if err != nil || len(page.Items) != 1 || page.Items[0].ID != entry.ID {
 			t.Fatal(page, err)
 		}

@@ -157,7 +157,7 @@ func TestBoxTypeUnreadFilteringSummaryAndScopedMarkAllRead(t *testing.T) {
 		t.Fatalf("malformed filters changed unread notifications: %+v %v", afterInvalid, err)
 	}
 	markResp, err := client.MarkAllReadWithResponse(ctx, &sdk.MarkAllReadParams{Box: &intBox})
-	if err != nil || markResp.StatusCode() != 204 {
+	if err != nil || markResp.StatusCode() != 200 {
 		t.Fatal(err, markResp.StatusCode())
 	}
 
@@ -165,7 +165,7 @@ func TestBoxTypeUnreadFilteringSummaryAndScopedMarkAllRead(t *testing.T) {
 	bobReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+"/api/v1/notifications/read-all?box=review", nil)
 	bobReq.Header.Set("X-Owner", "bob")
 	bobRes, err := http.DefaultClient.Do(bobReq)
-	if err != nil || bobRes.StatusCode != 204 {
+	if err != nil || bobRes.StatusCode != 200 {
 		t.Fatal(err, bobRes)
 	}
 	bobRes.Body.Close()
@@ -202,7 +202,7 @@ func TestBoxTypeUnreadFilteringSummaryAndScopedMarkAllRead(t *testing.T) {
 	f.now = f.now.Add(10 * time.Minute)
 	secType := sdk.MarkAllReadParamsType("security")
 	secMarkResp, err := client.MarkAllReadWithResponse(ctx, &sdk.MarkAllReadParams{Type: &secType})
-	if err != nil || secMarkResp.StatusCode() != 204 {
+	if err != nil || secMarkResp.StatusCode() != 200 {
 		t.Fatal(err, secMarkResp.StatusCode())
 	}
 	var afterReadAt time.Time
@@ -266,7 +266,7 @@ func TestBoxTypeUnreadFilteringSummaryAndScopedMarkAllRead(t *testing.T) {
 	if _, err = f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10, Box: "invalid"}); !errors.Is(err, n.ErrInput) {
 		t.Fatal(err)
 	}
-	if err = f.s.MarkAllReadFiltered(ctx, "alice", n.ReadFilter{Type: "invalid"}); !errors.Is(err, n.ErrInput) {
+	if _, err = f.s.MarkAllReadFiltered(ctx, "alice", n.ReadFilter{Type: "invalid"}); !errors.Is(err, n.ErrInput) {
 		t.Fatal(err)
 	}
 }

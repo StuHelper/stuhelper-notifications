@@ -83,7 +83,7 @@ func TestHTTPRouteMatchingStrictQueryParamsAndSDKTypes(t *testing.T) {
 	}
 
 	// 3. Generated Go SDK contract: Notification.Id (UUID) passes directly to MarkReadWithResponse,
-	// Notification.Count is int64, 204 omits Content-Type, and 403 maps to JSON403.
+	// Notification.Count is int64, writes return the unread summary, and 403 maps to JSON403.
 	srv := httptest.NewServer(h)
 	defer srv.Close()
 
@@ -107,11 +107,11 @@ func TestHTTPRouteMatchingStrictQueryParamsAndSDKTypes(t *testing.T) {
 
 	// Pass gotItem.Id directly to MarkReadWithResponse without type conversion.
 	markResp, err := authedClient.MarkReadWithResponse(ctx, gotItem.Id)
-	if err != nil || markResp.StatusCode() != http.StatusNoContent {
+	if err != nil || markResp.StatusCode() != http.StatusOK || markResp.JSON200 == nil || markResp.JSON200.Count != 0 {
 		t.Fatalf("SDK MarkRead failed: status=%d err=%v", markResp.StatusCode(), err)
 	}
-	if ct := markResp.HTTPResponse.Header.Get("Content-Type"); ct != "" {
-		t.Fatalf("204 MarkRead must omit Content-Type, got %q", ct)
+	if ct := markResp.HTTPResponse.Header.Get("Content-Type"); ct != "application/json" {
+		t.Fatalf("MarkRead must return application/json, got %q", ct)
 	}
 	if cc := markResp.HTTPResponse.Header.Get("Cache-Control"); cc != "no-store" {
 		t.Fatalf("expected Cache-Control no-store, got %q", cc)
@@ -134,7 +134,7 @@ func TestHTTPRouteMatchingStrictQueryParamsAndSDKTypes(t *testing.T) {
 	}
 
 	allReadResp, err := authedClient.MarkAllReadWithResponse(ctx, nil)
-	if err != nil || allReadResp.StatusCode() != http.StatusNoContent || allReadResp.HTTPResponse.Header.Get("Content-Type") != "" {
+	if err != nil || allReadResp.StatusCode() != http.StatusOK || allReadResp.JSON200 == nil || allReadResp.JSON200.Count != 0 {
 		t.Fatalf("SDK MarkAllRead failed: status=%d ct=%q err=%v", allReadResp.StatusCode(), allReadResp.HTTPResponse.Header.Get("Content-Type"), err)
 	}
 

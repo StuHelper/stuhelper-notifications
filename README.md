@@ -1,12 +1,12 @@
 ---
 type: index
 status: Accepted
-updated: 2026-11-22
+updated: 2026-12-02
 ---
 
 # StuHelper Notifications
 
-更新日期：2026-11-22。
+更新日期：2026-12-02。
 
 站内通知模块拥有通知条目、互动偏好和投递去重数据。来源模块通过公开 Go Consumer 投递，用户通过 HTTP API 访问本人通知。见 [通知规格](docs/spec/notifications.md)、[OpenAPI](contracts/notifications.openapi.json) 和 [模块清单](module.yaml)。
 
@@ -30,7 +30,8 @@ bash scripts/check-with-postgres.sh
 3. 调用 `notifications.New(repo, resolver, config, clock)`。宿主按收件人权限解析目标，使用 `BatchResolver` 一次解析本页去重后的目标和标题。只实现 `Resolver` 时最多顺序发起 100 次调用。解析器应响应上下文取消，宿主设置请求总超时。
 4. 按契约挂载 `httpapi.Handler`。宿主的 `Authenticate` 回调提供稳定用户标识，Cookie 认证同时执行 CSRF 防护。见 [HTTP 操作](docs/spec/notifications.md#http-操作)。
 5. 在 relay 中注入 `notifications.Consumer`。按标题目录映射事件，保留来源身份和修订，将同一事件的全部收件人一起提交。消费成功后确认来源 outbox。见 [事件消费](docs/spec/notifications.md#事件消费)。
-6. 宿主周期调用 `Service.Cleanup(ctx)`，每次清理一个有上限的批次，停止服务时取消任务并等待退出。业务账号注销调用 `Service.CloseAccount(ctx, owner, closureID)`，原子删除个人通知、偏好并写入关闭记录。
+6. 宿主周期调用 `Service.Cleanup` 和 `Repository.PruneInboxDetails`，每次分别处理一批通知条目和投递详情。停止服务时取消任务并等待退出。
+7. 业务账号注销调用 `Service.CloseAccount(ctx, owner, closureID)`，原子删除个人通知、偏好并写入关闭记录。宿主使用实际完成时间调用 `Repository.RecordClosureCompletion`，并周期调用 `Repository.PruneClosureMarkers`。
 
 ### 数据库授权
 
@@ -39,7 +40,7 @@ bash scripts/check-with-postgres.sh
 | 运行 | schema `USAGE`，`items`、`preferences` 的 `SELECT`、`INSERT`、`UPDATE`、`DELETE` |
 | 运行 | `revisions` 的 `SELECT`、`INSERT`、`UPDATE` |
 | 运行 | `inbox`、`closed_owners`、`like_subjects` 的 `SELECT`、`INSERT` |
-| 维护 | 清理回执详情使用独立连接，对 `inbox` 具备选择清理批次及更新 `result` 所需权限 |
+| 运行 | 对 `prune_inbox_details(integer)`、`mark_closure_completed(text,text,timestamptz)`、`prune_closure_markers(integer)` 具有 `EXECUTE` 权限 |
 | 迁移 | 管理本模块 schema 与迁移对象 |
 
 `CheckRuntime` 拒绝可提权、可在本模块 schema 建对象、拥有 schema 或表的运行身份，并检查去重记录和关闭记录的修改权限。迁移连接由部署工具管理。
@@ -60,20 +61,12 @@ Backend 使用 `read_retention_seconds` 和 `unread_retention_seconds` 配置各
 
 ## 实施与验证
 
-### 当前生产组合
+当前部署的源码、版本与能力见 [Backend 运行版本](https://github.com/StuHelper/stuhelper-backend/blob/develop/README.md)。消费方按锁定的提供方源码生成 SDK。
 
-StuHelper v0.1.31 已启用站内通知。该组合的 Backend v0.1.46 使用 Notifications v0.1.2。见 [StuHelper v0.1.31 组件清单](https://github.com/StuHelper/stuhelper/releases/download/v0.1.31/COMPONENTS.json)。
+通知条目按已读与未读分别到期。站内互动设置提供已接入的回复通知，评价赞同暂不触发点赞通知。正式 Backend 同时装配投递和收件箱，因此要求会话服务可用。独立宿主可按模块清单只使用投递能力。
 
-### 源码与持续集成
+PostgreSQL 场景覆盖旧表迁移、独立保留期限、主动删除、并发清理和失败重试。见 [场景登记](docs/spec/notifications.md#验收场景)。
 
-develop 的 OpenAPI 0.5.0 默认提供教师主页申请结果、分箱与类型未读统计、当前权限下的内容名称与评论上下文，以及独立的回复和点赞偏好。消费方按锁定源码生成 SDK。
-
-通知条目按已读与未读分别到期。PostgreSQL 场景覆盖 v0.1.2 旧表迁移、期限边界、主动删除、并发清理和失败重试。
-
-develop 源码 `b9be6e7` 已通过隔离 PostgreSQL 的 Notifications checks。测试覆盖用例见 [场景登记](docs/spec/notifications.md#验收场景)。见 [CI 运行](https://github.com/StuHelper/stuhelper-notifications/actions/runs/44604785405)。
-
-### 待验证
-
-develop 的新增路由、偏好字段、通知标题和回执保留需要在升级后端与客户端后做实际组合验证。首次部署点赞去重迁移时，待核对既有回执和来源记录能否完整重建去重事实。账号注销与回执到期清理的现行生产运行结果待验证。
+部署候选组合后，核验通知清除、关闭标记到期和投递详情清理。首次执行点赞去重迁移前，根据既有回执和来源记录核对去重事实。
 
 邮件、QQ、客户端推送、免打扰及提醒提前量仍待实现和验证。

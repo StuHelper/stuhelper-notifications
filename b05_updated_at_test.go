@@ -29,7 +29,7 @@ func TestAggregationUpdatedAtFloatingOrderAndMigration(t *testing.T) {
 	businessID := second.Recipients[0].ID
 
 	// Before new aggregation, business-1 (t0+10m) sits above reply-1 (t0).
-	page, err := f.s.List(ctx, "alice", "", 10)
+	page, err := f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10})
 	if err != nil || len(page.Items) != 2 || page.Items[0].ID != businessID || page.Items[1].ID != interactionID {
 		t.Fatalf("unexpected initial order: %+v, err=%v", page.Items, err)
 	}
@@ -45,7 +45,7 @@ func TestAggregationUpdatedAtFloatingOrderAndMigration(t *testing.T) {
 	}
 
 	// Now the aggregated interaction item floats to the top with created_at=t0 and updated_at=t0+20m.
-	page, err = f.s.List(ctx, "alice", "", 1)
+	page, err = f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 1})
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != interactionID || page.Items[0].Count != 2 {
 		t.Fatalf("aggregated item did not float to top: %+v, err=%v", page.Items, err)
 	}
@@ -54,7 +54,7 @@ func TestAggregationUpdatedAtFloatingOrderAndMigration(t *testing.T) {
 	}
 
 	// Second page via cursor yields business-1 without duplication.
-	page2, err := f.s.List(ctx, "alice", page.NextCursor, 10)
+	page2, err := f.s.ListFiltered(ctx, "alice", n.ListQuery{Cursor: page.NextCursor, Limit: 10})
 	if err != nil || len(page2.Items) != 1 || page2.Items[0].ID != businessID || page2.NextCursor != "" {
 		t.Fatalf("unexpected second page: %+v, err=%v", page2, err)
 	}
@@ -65,7 +65,7 @@ func TestAggregationUpdatedAtFloatingOrderAndMigration(t *testing.T) {
 		ID        string    `json:"ID"`
 	}{CreatedAt: t0.Add(20 * time.Minute), ID: interactionID})
 	legacyCursor := base64.RawURLEncoding.EncodeToString(legacyRaw)
-	if _, err = f.s.List(ctx, "alice", legacyCursor, 10); !errors.Is(err, n.ErrInput) {
+	if _, err = f.s.ListFiltered(ctx, "alice", n.ListQuery{Cursor: legacyCursor, Limit: 10}); !errors.Is(err, n.ErrInput) {
 		t.Fatalf("creation-time cursor: expected invalid input, got %v", err)
 	}
 
@@ -81,17 +81,17 @@ func TestAggregationUpdatedAtFloatingOrderAndMigration(t *testing.T) {
 	if _, err = f.db.Exec(`DROP TRIGGER fail_b05_inbox ON notifications.inbox`); err != nil {
 		t.Fatal(err)
 	}
-	afterRollback, err := f.s.List(ctx, "alice", "", 10)
+	afterRollback, err := f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10})
 	if err != nil || afterRollback.Items[0].Count != 2 || !afterRollback.Items[0].UpdatedAt.Equal(t0.Add(20*time.Minute)) {
 		t.Fatalf("updated_at or count leaked after rollback: %+v", afterRollback.Items[0])
 	}
 
 	// MarkRead does not alter updated_at.
 	f.now = t0.Add(40 * time.Minute)
-	if err = f.s.MarkRead(ctx, "alice", interactionID); err != nil {
+	if _, err = f.s.MarkRead(ctx, "alice", interactionID); err != nil {
 		t.Fatal(err)
 	}
-	afterRead, err := f.s.List(ctx, "alice", "", 10)
+	afterRead, err := f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10})
 	if err != nil || !afterRead.Items[0].UpdatedAt.Equal(t0.Add(20*time.Minute)) {
 		t.Fatalf("MarkRead mutated updated_at: %+v", afterRead.Items[0])
 	}
@@ -159,7 +159,7 @@ func TestAggregationUpdatedAtFloatingOrderAndMigration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	migrated, err := f.s.List(ctx, "alice", "", 10)
+	migrated, err := f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10})
 	if err != nil || len(migrated.Items) != 1 || !migrated.Items[0].UpdatedAt.Equal(migrated.Items[0].CreatedAt) {
 		t.Fatalf("migration backfill failed: %+v, err=%v", migrated, err)
 	}

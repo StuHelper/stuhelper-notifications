@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Accepted
-updated: 2026-11-22
+updated: 2026-12-02
 ---
 
 # 站内通知
@@ -28,9 +28,9 @@ notifications 拥有站内通知、互动偏好、投递回执、修订和账号
 | --- | --- | --- |
 | GET | `/api/v1/notifications` | 按条件分页列出未到期通知 |
 | GET | `/api/v1/notifications/unread-count` | 返回未到期的未读总数及分箱、通知类型统计 |
-| POST | `/api/v1/notifications/{id}/read` | 标记一条未到期的通知已读 |
-| POST | `/api/v1/notifications/read-all` | 按可选分箱、通知类型标记未到期的通知已读 |
-| DELETE | `/api/v1/notifications/{id}` | 删除本人一条通知 |
+| POST | `/api/v1/notifications/{id}/read` | 标记一条未到期的通知已读并返回未读统计 |
+| POST | `/api/v1/notifications/read-all` | 按可选分箱、通知类型标记未到期的通知已读并返回未读统计 |
+| DELETE | `/api/v1/notifications/{id}` | 删除本人一条通知并返回未读统计 |
 | GET、PUT | `/api/v1/notifications/preferences` | 读取和更新互动通知偏好 |
 
 通知包括类型、来源模块、目标引用、标题翻译键和参数、创建时间、最近动态时间（`updated_at`）、已读时间和聚合数量。客户端按八种语言展示标题。
@@ -39,11 +39,13 @@ notifications 拥有站内通知、互动偏好、投递回执、修订和账号
 
 分箱包括互动（`interaction`）、内容审核（`review`）、认证（`verification`）和系统（`system`）。通知类型包括互动、业务、安全和账号。未读统计中的聚合项按一条计数。
 
-已读操作仅更新未读且未到期的行，保留已有的首次已读时间及最近动态时间。单条标记遇到已到期条目返回 404，批量标记跳过这些条目。
+已读操作取得收件人锁后，用同一时间判断到期并记录首次已读。操作仅更新未读且未到期的行，保留已有的首次已读时间及最近动态时间。单条标记遇到已到期条目返回 404，批量标记跳过这些条目。
 
-本人可直接删除数据库中仍存在的通知，成功时返回 204。重复删除、目标不存在或目标属于其他用户时返回 404。删除保留消费回执、修订和点赞去重记录，原事件重放不会恢复条目。
+本人可直接删除数据库中仍存在的通知。重复删除、目标不存在或目标属于其他用户时返回 404。删除保留消费回执、修订和点赞去重记录，原事件重放不会恢复条目。
 
-通知 ID 与游标中的 ID 均使用标准带连字符的 UUID。ID 格式无效、查询参数未知或重复时返回 400。未声明的路径返回 404，204 响应省略 Content-Type。
+标记已读和删除成功均返回 200 及操作后的本人未读总数、分箱和类型统计。统计与写入在同一事务完成，统计范围包含本人的全部分箱和类型。客户端可直接更新铃铛、首页和消息中心。
+
+通知 ID 与游标中的 ID 均使用标准带连字符的 UUID。ID 格式无效、查询参数未知或重复时返回 400。未声明的路径返回 404。
 
 列表、未读统计和批量标记已读使用完整标题目录，并按各操作的筛选条件处理通知。
 
@@ -75,10 +77,11 @@ OpenAPI 的 TitleKey 是封闭枚举。x-title-catalog 提供键与类型、目�
 | notifications.content.rejected | business | review, comment, resource | content_id |
 | notifications.content.removed | business | review, comment, resource | content_id |
 | notifications.content.draft_expiring | business | review | content_id |
-| notifications.resource_removal.approved | business | resource_removal_request | request_id |
-| notifications.resource_removal.rejected | business | resource_removal_request | request_id |
-| notifications.report.approved | business | report | report_id |
-| notifications.report.rejected | business | report | report_id |
+| notifications.resource_removal.approved | business | resource_request | request_id |
+| notifications.resource_removal.rejected | business | resource_request | request_id |
+| notifications.report.approved | business | report, resource_request | report_id |
+| notifications.report.rejected | business | report, resource_request | report_id |
+| notifications.report.content_reviewed | business | report | report_id |
 | notifications.appeal.approved | business | moderation_appeal | appeal_id |
 | notifications.appeal.rejected | business | moderation_appeal | appeal_id |
 | notifications.student_verification.approved | business | verification_application | application_id |
@@ -101,9 +104,9 @@ OpenAPI 的 TitleKey 是封闭枚举。x-title-catalog 提供键与类型、目�
 | notifications.billing.topup_review_required | business | billing_order | order_id |
 | notifications.billing.refund_completed | business | billing_order | order_id |
 | notifications.billing.refund_rejected | business | billing_order | order_id |
-| notifications.system.notice | business | review, comment, resource, resource_removal_request, report, moderation_appeal, verification_application, teacher_application, verification_credential, verification_removal_request, verification_operation, group_membership, storage_contribution, billing_order | reference_id |
-| notifications.system.security | security | review, comment, resource, resource_removal_request, report, moderation_appeal, verification_application, teacher_application, verification_credential, verification_removal_request, verification_operation, group_membership, storage_contribution, billing_order | reference_id |
-| notifications.system.account | account | review, comment, resource, resource_removal_request, report, moderation_appeal, verification_application, teacher_application, verification_credential, verification_removal_request, verification_operation, group_membership, storage_contribution, billing_order | reference_id |
+| notifications.system.notice | business | review, comment, resource, resource_request, report, moderation_appeal, verification_application, teacher_application, verification_credential, verification_removal_request, verification_operation, group_membership, storage_contribution, billing_order | reference_id |
+| notifications.system.security | security | review, comment, resource, resource_request, report, moderation_appeal, verification_application, teacher_application, verification_credential, verification_removal_request, verification_operation, group_membership, storage_contribution, billing_order | reference_id |
+| notifications.system.account | account | review, comment, resource, resource_request, report, moderation_appeal, verification_application, teacher_application, verification_credential, verification_removal_request, verification_operation, group_membership, storage_contribution, billing_order | reference_id |
 
 ## 目标路由约定
 
@@ -114,7 +117,7 @@ OpenAPI 的 TitleKey 是封闭枚举。x-title-catalog 提供键与类型、目�
 | review | reviews 的评价详情 |
 | comment | reviews 的评论对象，可访问且取得根评价 ID 时附带 `context_id` |
 | resource | resources 的资料详情 |
-| resource_removal_request | resources 的下架申请或投诉回执，进入本人资料申请结果 |
+| resource_request | resources 的下架申请或投诉回执，进入本人资料申请结果 |
 | report | moderation 的举报回执，进入本人举报处理结果 |
 | moderation_appeal | moderation 的处置申诉复核记录，进入本人申诉结果 |
 | verification_application | verification 的学生认证 Application，进入本人申请详情 |
@@ -165,6 +168,8 @@ relay 负责校验 CloudEvents 1.0、JSON 内容类型、获准来源、事件�
 
 以 `(source, id)` 去重。回执详情仍在时，重复投递返回原结果。收件人重排或重复条目增减不会改变摘要，映射改变时返回 `idempotency_conflict`。事务依次锁定事件、修订行及按用户标识排序的收件人。
 
+同一业务事件可为不同收件人指定不同的标题和回执目标。举报人收到处理结果，受影响的内容作者收到本人的审核回执。同一事件的全部收件人和各自展示内容共用事务与回执。
+
 `Result.Recipients` 按用户标识排序，每项包含 `Recipient`、`ID` 和 `SuppressionReason`。成功入站时返回通知 ID，抑制时返回以下原因。
 
 | 原因 | 条件 |
@@ -192,9 +197,11 @@ relay 负责校验 CloudEvents 1.0、JSON 内容类型、获准来源、事件�
 
 ## 回执保留与迁移
 
-回执保存来源、事件 ID、subject、revision、映射摘要、消费时间和逐人投递结果。独立维护身份按已确认的 90 天保留期计算截止时间，再调用 `CleanupInboxDetails` 分批清空 `result`。回执键和摘要继续抑制重复投递。详情过期后，重放返回 `Ignored`。
+回执保存来源、事件 ID、subject、revision、映射摘要、消费时间和逐人投递结果。宿主定期调用 `PruneInboxDetails` 清空完成已超过 90 天的 `result`。每批最多 1000 条，跳过锁定行。回执键和摘要继续抑制重复投递。详情过期后，重放返回 `Ignored`。
 
 业务账号注销在同一事务删除本人的通知、偏好及点赞去重数据，并写入 `closed_owners` 阻止重新投递和读取。相同 `closureID` 重试幂等成功，不同 `closureID` 返回 `idempotency_conflict`。
+
+宿主在注销最终完成时记录实际完成时间。已完成记录按 UTC 满 12 个自然月后可分批删除，未完成和未到期的标记继续有效。重复确认只能使用相同的注销编号和时间。
 
 `MaintenanceStats` 返回过期条目数量、最早过期条目的创建时间及回执、修订表的估算行数。见 [数据库授权](https://github.com/StuHelper/stuhelper-notifications/blob/develop/README.md#数据库授权)。
 
@@ -240,6 +247,6 @@ Catalog 在审批通过或拒绝时持久化结果事件。站内通知仅发送
 | NT-08 | 同一事件重放返回原结果，忽略旧修订，重复点赞不会重复通知 |
 | NT-09 | 同一事件的收件人去重，逐人应用偏好，整批原子写入 |
 | NT-11 | 教师主页决定只通知申请人，纳入分页、未读统计和批量标记已读 |
-| PC-07 | 账号注销清理个人通知与偏好，并阻止延迟投递 |
+| PC-07 | 账号注销清理个人通知与偏好，阻止迟到及并发投递。已完成满 12 个月的标记按批清理 |
 
 实际测试函数在 [module.yaml](https://github.com/StuHelper/stuhelper-notifications/blob/develop/module.yaml) 的 `scenario_tests` 登记。生产与独立 CI 情况见 [实施与验证](https://github.com/StuHelper/stuhelper-notifications/blob/develop/README.md#实施与验证)。

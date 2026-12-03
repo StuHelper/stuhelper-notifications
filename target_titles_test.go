@@ -56,7 +56,7 @@ func TestNotificationNamesAreCurrentBoundedAndNeverPersisted(t *testing.T) {
 	}
 	check := func(state, name string) {
 		t.Helper()
-		page, e := f.s.List(ctx, "alice", "", 100)
+		page, e := f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 100})
 		if e != nil || len(page.Items) != 100 {
 			t.Fatal(len(page.Items), e)
 		}
@@ -94,10 +94,10 @@ func TestNotificationNamesAreCurrentBoundedAndNeverPersisted(t *testing.T) {
 		t.Fatal("producer supplied name", err)
 	}
 	before := batch.calls
-	if page, err := f.s.List(ctx, "bob", "", 100); err != nil || len(page.Items) != 0 || batch.calls != before {
+	if page, err := f.s.ListFiltered(ctx, "bob", n.ListQuery{Limit: 100}); err != nil || len(page.Items) != 0 || batch.calls != before {
 		t.Fatal("other owner lookup", page, err)
 	}
-	if _, err = f.s.List(ctx, "", "", 100); !errors.Is(err, n.ErrUnauthenticated) || batch.calls != before {
+	if _, err = f.s.ListFiltered(ctx, "", n.ListQuery{Limit: 100}); !errors.Is(err, n.ErrUnauthenticated) || batch.calls != before {
 		t.Fatal("unauthenticated lookup", err)
 	}
 }
@@ -163,7 +163,7 @@ func TestParentContextCancellationAbortsTargetResolutionWithoutFake200(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = svc.List(parentCtx, "alice", "", 20); !errors.Is(err, context.Canceled) {
+	if _, err = svc.ListFiltered(parentCtx, "alice", n.ListQuery{Limit: 20}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 	if stepResolver.calls != 3 {
@@ -208,7 +208,7 @@ func TestParentContextCancellationAbortsTargetResolutionWithoutFake200(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = batchSvc.List(batchParent, "alice", "", 20); !errors.Is(err, context.Canceled) {
+	if _, err = batchSvc.ListFiltered(batchParent, "alice", n.ListQuery{Limit: 20}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled from BatchResolver, got %v", err)
 	}
 
@@ -223,7 +223,7 @@ func TestParentContextCancellationAbortsTargetResolutionWithoutFake200(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := childTimeoutSvc.List(bg, "alice", "", 20)
+	page, err := childTimeoutSvc.ListFiltered(bg, "alice", n.ListQuery{Limit: 20})
 	if err != nil || len(page.Items) != 20 {
 		t.Fatalf("child ResolveTimeout should degrade gracefully, got err=%v items=%d", err, len(page.Items))
 	}
@@ -304,7 +304,7 @@ func TestCommentContextIDAndReasonCodeReadBehavior(t *testing.T) {
 
 	// Inaccessible, unavailable, or unsafe context_id values are never exposed.
 	batch.state = "inaccessible"
-	inaccPage, err := f.s.List(ctx, "alice", "", 10)
+	inaccPage, err := f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +316,7 @@ func TestCommentContextIDAndReasonCodeReadBehavior(t *testing.T) {
 	batch.state = "accessible"
 	for _, unsafeID := range []string{"", "review/evil", "review?x=1", "review#frag", "..", "bad\nid", strings.Repeat("r", 257)} {
 		batch.contextID = unsafeID
-		unsafePage, e := f.s.List(ctx, "alice", "", 10)
+		unsafePage, e := f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10})
 		if e != nil {
 			t.Fatal(e)
 		}

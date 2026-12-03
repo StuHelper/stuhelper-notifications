@@ -89,8 +89,8 @@ func TestAccountClosureDeletesPersonalDataBlocksResurrectionAndEnforcesHTTP(t *t
 		t.Fatal("bob data affected by alice closure")
 	}
 
-	// CloseOwner alias behaves identically; mismatched closureID returns ErrConflict.
-	if e = f.s.CloseOwner(ctx, "alice", closureID); e != nil {
+	// Duplicate completion with the same request succeeds and a different request conflicts.
+	if e = f.s.CloseAccount(ctx, "alice", closureID); e != nil {
 		t.Fatal(e)
 	}
 	if e = f.s.CloseAccount(ctx, "alice", "22222222-2222-4222-8222-222222222222"); !errors.Is(e, n.ErrConflict) {
@@ -127,16 +127,16 @@ func TestAccountClosureDeletesPersonalDataBlocksResurrectionAndEnforcesHTTP(t *t
 
 	// All user-facing operations and HTTP routes reject closed owners with 403 Forbidden and write nothing.
 	on := true
-	if _, e = f.s.List(ctx, "alice", "", 10); !errors.Is(e, n.ErrForbidden) {
+	if _, e = f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10}); !errors.Is(e, n.ErrForbidden) {
 		t.Fatal(e)
 	}
-	if _, e = f.s.Unread(ctx, "alice"); !errors.Is(e, n.ErrForbidden) {
+	if _, e = f.s.UnreadSummary(ctx, "alice"); !errors.Is(e, n.ErrForbidden) {
 		t.Fatal(e)
 	}
-	if e = f.s.MarkRead(ctx, "alice", aliceItemID); !errors.Is(e, n.ErrForbidden) {
+	if _, e = f.s.MarkRead(ctx, "alice", aliceItemID); !errors.Is(e, n.ErrForbidden) {
 		t.Fatal(e)
 	}
-	if e = f.s.MarkAllRead(ctx, "alice"); !errors.Is(e, n.ErrForbidden) {
+	if _, e = f.s.MarkAllReadFiltered(ctx, "alice", n.ReadFilter{}); !errors.Is(e, n.ErrForbidden) {
 		t.Fatal(e)
 	}
 	if _, e = f.s.Preferences(ctx, "alice"); !errors.Is(e, n.ErrForbidden) {
@@ -183,36 +183,41 @@ func TestAccountClosureDeletesPersonalDataBlocksResurrectionAndEnforcesHTTP(t *t
 func TestInboxDetailRetentionCleanupAndLegacyUpgrade(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
+	repo := &postgres.Repository{DB: f.runtime}
 
 	ev1 := delivery("old-1", "business")
 	ev2 := delivery("old-2", "business")
-	f.now = time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
+	var now time.Time
+	if err := f.db.QueryRow(`SELECT statement_timestamp()`).Scan(&now); err != nil {
+		t.Fatal(err)
+	}
+	f.now = now.Add(-90*24*time.Hour - time.Hour)
 	deliver(t, f, ev1)
 	deliver(t, f, ev2)
 
-	f.now = f.now.Add(90 * 24 * time.Hour)
+	f.now = now.Add(-90*24*time.Hour + time.Hour)
 	evBoundary := delivery("boundary", "business")
 	deliver(t, f, evBoundary)
 
-	if _, e := postgres.CleanupInboxDetails(ctx, nil, f.now, 10); !errors.Is(e, n.ErrUnavailable) {
+	if _, e := (&postgres.Repository{}).PruneInboxDetails(ctx, 10); !errors.Is(e, n.ErrUnavailable) {
 		t.Fatal("expected ErrUnavailable for nil db", e)
 	}
 	for _, badLimit := range []int{0, 10001} {
-		if _, e := postgres.CleanupInboxDetails(ctx, f.db, f.now, badLimit); !errors.Is(e, n.ErrInput) {
+		if _, e := repo.PruneInboxDetails(ctx, badLimit); !errors.Is(e, n.ErrInput) {
 			t.Fatalf("expected ErrInput for limit=%d, got %v", badLimit, e)
 		}
 	}
 
-	// Boundary timestamp (consumed_at == before) must NOT be pruned; batch limit=1 prunes one at a time.
-	pruned, e := postgres.CleanupInboxDetails(ctx, f.db, f.now, 1)
+	// The configured retention keeps the younger receipt, and batch limit=1 prunes one at a time.
+	pruned, e := repo.PruneInboxDetails(ctx, 1)
 	if e != nil || pruned != 1 {
 		t.Fatal("first bounded prune failed", pruned, e)
 	}
-	pruned, e = postgres.CleanupInboxDetails(ctx, f.db, f.now, 10)
+	pruned, e = repo.PruneInboxDetails(ctx, 10)
 	if e != nil || pruned != 1 {
 		t.Fatal("second bounded prune failed", pruned, e)
 	}
-	pruned, e = postgres.CleanupInboxDetails(ctx, f.db, f.now, 10)
+	pruned, e = repo.PruneInboxDetails(ctx, 10)
 	if e != nil || pruned != 0 {
 		t.Fatal("idempotent prune should touch 0 rows", pruned, e)
 	}
@@ -227,10 +232,9 @@ func TestInboxDetailRetentionCleanupAndLegacyUpgrade(t *testing.T) {
 	}
 
 	// Clear expired items first, then verify replaying a pruned >90d event neither resurrects items nor loses conflict detection.
-	for count(t, f, "items") > 1 {
-		if _, e = f.s.Cleanup(ctx); e != nil {
-			t.Fatal(e)
-		}
+	f.now = now.Add(-89 * 24 * time.Hour)
+	if removed, err := f.s.Cleanup(ctx); err != nil || removed != 2 {
+		t.Fatalf("expired items removed=%d, want 2 (%v)", removed, err)
 	}
 	itemsBefore := count(t, f, "items")
 	replayed := deliver(t, f, ev1)
@@ -254,7 +258,10 @@ func TestInboxDetailRetentionCleanupAndLegacyUpgrade(t *testing.T) {
 	if _, e = f.db.Exec(`INSERT INTO notifications.inbox(source,event_id,subject,revision,fingerprint,result) VALUES('reviews','bad','object/bad',1,'hash','{}')`); e == nil {
 		t.Fatal("malformed non-null result bypassed CHECK constraint")
 	}
-	pruned, e = postgres.CleanupInboxDetails(ctx, f.db, time.Now().UTC().Add(time.Hour), 10)
+	if _, e = f.db.Exec(`UPDATE notifications.inbox SET consumed_at=statement_timestamp()-interval '91 days' WHERE event_id='legacy-1'`); e != nil {
+		t.Fatal(e)
+	}
+	pruned, e = repo.PruneInboxDetails(ctx, 10)
 	if e != nil || pruned != 1 {
 		t.Fatal("cleanup after legacy upgrade failed", pruned, e)
 	}

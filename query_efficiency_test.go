@@ -51,7 +51,7 @@ func TestReadOnlyPreferencesAndUnreadOnlyMarkUpdates(t *testing.T) {
 		ids[i] = deliver(t, f, delivery(fmt.Sprintf("mark-%d", i), "business")).Recipients[0].ID
 	}
 	f.now = f.now.Add(time.Minute)
-	if err = f.s.MarkRead(ctx, "alice", ids[0]); err != nil {
+	if _, err = f.s.MarkRead(ctx, "alice", ids[0]); err != nil {
 		t.Fatal(err)
 	}
 
@@ -66,7 +66,7 @@ func TestReadOnlyPreferencesAndUnreadOnlyMarkUpdates(t *testing.T) {
 
 	firstReadMeta := tupleMeta(ids[0])
 	f.now = f.now.Add(time.Minute)
-	if err = f.s.MarkRead(ctx, "alice", ids[0]); err != nil {
+	if _, err = f.s.MarkRead(ctx, "alice", ids[0]); err != nil {
 		t.Fatal(err)
 	}
 	if afterReplay := tupleMeta(ids[0]); afterReplay != firstReadMeta {
@@ -74,7 +74,7 @@ func TestReadOnlyPreferencesAndUnreadOnlyMarkUpdates(t *testing.T) {
 	}
 
 	f.now = f.now.Add(time.Minute)
-	if err = f.s.MarkAllRead(ctx, "alice"); err != nil {
+	if _, err = f.s.MarkAllReadFiltered(ctx, "alice", n.ReadFilter{}); err != nil {
 		t.Fatal(err)
 	}
 	if afterAllRead := tupleMeta(ids[0]); afterAllRead != firstReadMeta {
@@ -86,7 +86,7 @@ func TestReadOnlyPreferencesAndUnreadOnlyMarkUpdates(t *testing.T) {
 		allMetas[i] = tupleMeta(id)
 	}
 	f.now = f.now.Add(time.Minute)
-	if err = f.s.MarkAllRead(ctx, "alice"); err != nil {
+	if _, err = f.s.MarkAllReadFiltered(ctx, "alice", n.ReadFilter{}); err != nil {
 		t.Fatal(err)
 	}
 	for i, id := range ids {
@@ -96,10 +96,10 @@ func TestReadOnlyPreferencesAndUnreadOnlyMarkUpdates(t *testing.T) {
 	}
 
 	// Non-existent or other user's notification still returns ErrNotFound.
-	if err = f.s.MarkRead(ctx, "bob", ids[0]); !errors.Is(err, n.ErrNotFound) {
+	if _, err = f.s.MarkRead(ctx, "bob", ids[0]); !errors.Is(err, n.ErrNotFound) {
 		t.Fatalf("expected ErrNotFound for non-owner MarkRead, got %v", err)
 	}
-	if err = f.s.MarkRead(ctx, "alice", "00000000-0000-4000-8000-000000000099"); !errors.Is(err, n.ErrNotFound) {
+	if _, err = f.s.MarkRead(ctx, "alice", "00000000-0000-4000-8000-000000000099"); !errors.Is(err, n.ErrNotFound) {
 		t.Fatalf("expected ErrNotFound for missing ID, got %v", err)
 	}
 }
@@ -111,7 +111,7 @@ func TestCursorListUsesCompositeIndexInGenericPlanAndValidatesBounds(t *testing.
 	cutoffs := n.RetentionCutoffs{Read: f.now.Add(-24 * time.Hour), Unread: f.now.Add(-24 * time.Hour)}
 
 	for _, badLimit := range []int{-1, 0, 102, 10000} {
-		if _, err := repo.List(ctx, "alice", n.Cursor{}, badLimit, cutoffs); !errors.Is(err, n.ErrInput) {
+		if _, err := repo.ListFiltered(ctx, "alice", n.ListQuery{}, n.Cursor{}, badLimit, cutoffs); !errors.Is(err, n.ErrInput) {
 			t.Fatalf("repo.List limit=%d: expected ErrInput, got %v", badLimit, err)
 		}
 	}
@@ -119,7 +119,7 @@ func TestCursorListUsesCompositeIndexInGenericPlanAndValidatesBounds(t *testing.
 		{ID: "00000000-0000-4000-8000-000000000001"},
 		{UpdatedAt: time.Date(2026, 11, 8, 0, 0, 0, 0, time.UTC)},
 	} {
-		if _, err := repo.List(ctx, "alice", badCursor, 10, cutoffs); !errors.Is(err, n.ErrInput) {
+		if _, err := repo.ListFiltered(ctx, "alice", n.ListQuery{}, badCursor, 10, cutoffs); !errors.Is(err, n.ErrInput) {
 			t.Fatalf("repo.List partial cursor %+v: expected ErrInput, got %v", badCursor, err)
 		}
 	}
@@ -135,7 +135,7 @@ func TestCursorListUsesCompositeIndexInGenericPlanAndValidatesBounds(t *testing.
 	var collected []n.Notification
 	cursor := ""
 	for range 10 {
-		page, err := f.s.List(ctx, "alice", cursor, 10)
+		page, err := f.s.ListFiltered(ctx, "alice", n.ListQuery{Cursor: cursor, Limit: 10})
 		if err != nil {
 			t.Fatal(err)
 		}
