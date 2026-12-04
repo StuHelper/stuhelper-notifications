@@ -129,7 +129,11 @@ func (s *Service) Consume(ctx context.Context, d Event) (res Result, retErr erro
 		}
 		return Result{}, ErrInput
 	}
-	return s.repo.Consume(ctx, d, digest, s.now, s.config.AggregationWindow)
+	window, err := s.durations(ctx)
+	if err != nil {
+		return Result{}, err
+	}
+	return s.repo.Consume(ctx, d, digest, s.now, window.aggregation)
 }
 
 func (s *Service) ListFiltered(ctx context.Context, owner string, q ListQuery) (Page, error) {
@@ -168,7 +172,11 @@ func (s *Service) ListFiltered(ctx context.Context, owner string, q ListQuery) (
 			return Page{}, ErrInput
 		}
 	}
-	rows, e := s.repo.ListFiltered(ctx, owner, q, cursor, q.Limit+1, s.retentionCutoffs(s.now().UTC()))
+	window, e := s.durations(ctx)
+	if e != nil {
+		return Page{}, e
+	}
+	rows, e := s.repo.ListFiltered(ctx, owner, q, cursor, q.Limit+1, window.cutoffs(s.now().UTC()))
 	if e != nil {
 		return Page{}, e
 	}
@@ -191,7 +199,11 @@ func (s *Service) UnreadSummary(ctx context.Context, owner string) (UnreadSummar
 	if e := ownerOK(owner); e != nil {
 		return UnreadSummary{}, e
 	}
-	return s.repo.UnreadSummary(ctx, owner, s.now().UTC().Add(-s.config.UnreadRetention))
+	window, err := s.durations(ctx)
+	if err != nil {
+		return UnreadSummary{}, err
+	}
+	return s.repo.UnreadSummary(ctx, owner, s.now().UTC().Add(-window.unread))
 }
 func (s *Service) MarkRead(ctx context.Context, owner, id string) (UnreadSummary, error) {
 	if e := ownerOK(owner); e != nil {
@@ -201,7 +213,11 @@ func (s *Service) MarkRead(ctx context.Context, owner, id string) (UnreadSummary
 	if e != nil {
 		return UnreadSummary{}, ErrInput
 	}
-	return s.repo.MarkRead(ctx, owner, normalized, s.retentionTime)
+	window, err := s.durations(ctx)
+	if err != nil {
+		return UnreadSummary{}, err
+	}
+	return s.repo.MarkRead(ctx, owner, normalized, s.retentionTime(window))
 }
 func (s *Service) MarkAllReadFiltered(ctx context.Context, owner string, filter ReadFilter) (UnreadSummary, error) {
 	if e := ownerOK(owner); e != nil {
@@ -213,7 +229,11 @@ func (s *Service) MarkAllReadFiltered(ctx context.Context, owner string, filter 
 	if filter.Type != "" && !validNotificationType(filter.Type) {
 		return UnreadSummary{}, ErrInput
 	}
-	return s.repo.MarkAllReadFiltered(ctx, owner, filter, s.retentionTime)
+	window, err := s.durations(ctx)
+	if err != nil {
+		return UnreadSummary{}, err
+	}
+	return s.repo.MarkAllReadFiltered(ctx, owner, filter, s.retentionTime(window))
 }
 func (s *Service) Delete(ctx context.Context, owner, id string) (UnreadSummary, error) {
 	if e := ownerOK(owner); e != nil {
@@ -223,7 +243,11 @@ func (s *Service) Delete(ctx context.Context, owner, id string) (UnreadSummary, 
 	if err != nil {
 		return UnreadSummary{}, err
 	}
-	return s.repo.Delete(ctx, owner, normalized, s.retentionTime)
+	window, err := s.durations(ctx)
+	if err != nil {
+		return UnreadSummary{}, err
+	}
+	return s.repo.Delete(ctx, owner, normalized, s.retentionTime(window))
 }
 func (s *Service) Preferences(ctx context.Context, owner string) (Preferences, error) {
 	if e := ownerOK(owner); e != nil {
@@ -242,19 +266,14 @@ func (s *Service) UpdatePreferences(ctx context.Context, owner string, patch Pre
 	return s.repo.UpdatePreferences(ctx, owner, patch)
 }
 
-func (s *Service) retentionCutoffs(now time.Time) RetentionCutoffs {
-	return RetentionCutoffs{Read: now.Add(-s.config.ReadRetention), Unread: now.Add(-s.config.UnreadRetention)}
-}
-
-func (s *Service) retentionTime() (time.Time, RetentionCutoffs) {
-	now := s.now().UTC()
-	return now, s.retentionCutoffs(now)
-}
-
 // Cleanup performs one bounded batch. The host schedules further batches.
 func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 	started := time.Now()
-	deleted, err := s.repo.Cleanup(ctx, s.retentionCutoffs(s.now().UTC()), s.config.CleanupBatch)
+	var deleted int64
+	window, err := s.durations(ctx)
+	if err == nil {
+		deleted, err = s.repo.Cleanup(ctx, window.cutoffs(s.now().UTC()), s.config.CleanupBatch)
+	}
 	if s.config.Observer != nil {
 		s.config.Observer.ObserveCleanup(CleanupObservation{
 			Deleted:   deleted,
@@ -268,7 +287,11 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 
 // MaintenanceStats reports PII-free retention backlog and deduplication table growth.
 func (s *Service) MaintenanceStats(ctx context.Context) (MaintenanceStats, error) {
-	return s.repo.MaintenanceStats(ctx, s.retentionCutoffs(s.now().UTC()))
+	window, err := s.durations(ctx)
+	if err != nil {
+		return MaintenanceStats{}, err
+	}
+	return s.repo.MaintenanceStats(ctx, window.cutoffs(s.now().UTC()))
 }
 
 // CloseAccount permanently deletes personal notifications and preferences for owner

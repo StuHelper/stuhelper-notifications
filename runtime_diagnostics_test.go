@@ -52,7 +52,7 @@ func TestCheckRuntimeEnforcesLeastPrivilegeAndOwnership(t *testing.T) {
 			`GRANT USAGE ON SCHEMA notifications TO ` + role + `; ` +
 			`GRANT SELECT,INSERT,UPDATE,DELETE ON notifications.items,notifications.preferences TO ` + role + `; ` +
 			`GRANT SELECT,INSERT,UPDATE ON notifications.revisions TO ` + role + `; ` +
-			`GRANT SELECT,INSERT ON notifications.inbox,notifications.closed_owners,notifications.like_subjects TO ` + role + `; ` +
+			`GRANT SELECT,INSERT ON notifications.inbox,notifications.closed_owners,notifications.like_subjects,notifications.settings_revisions TO ` + role + `; ` +
 			grantMaintenanceFunctions + role + `; `
 		if grantSQL != "" {
 			base += grantSQL + role
@@ -89,6 +89,8 @@ func TestCheckRuntimeEnforcesLeastPrivilegeAndOwnership(t *testing.T) {
 		{"missing_closure_completion", "REVOKE EXECUTE ON FUNCTION notifications.mark_closure_completed(text,text,timestamptz) FROM ", n.ReasonRuntimeMissingExecute},
 		{"missing_closure_pruner", "REVOKE EXECUTE ON FUNCTION notifications.prune_closure_markers(integer) FROM ", n.ReasonRuntimeMissingExecute},
 		{"granted_inbox_truncate", "GRANT TRUNCATE ON notifications.inbox TO ", n.ReasonRuntimeUnsafePrivilege},
+		{"granted_settings_update", "GRANT UPDATE ON notifications.settings_revisions TO ", n.ReasonRuntimeUnsafePrivilege},
+		{"missing_settings_insert", "REVOKE INSERT ON notifications.settings_revisions FROM ", n.ReasonRuntimeMissingReadWrite},
 		{"granted_closure_update", "GRANT UPDATE ON notifications.closed_owners TO ", n.ReasonRuntimeUnsafePrivilege},
 		{"granted_revisions_truncate", "GRANT TRUNCATE ON notifications.revisions TO ", n.ReasonRuntimeUnsafePrivilege},
 	}

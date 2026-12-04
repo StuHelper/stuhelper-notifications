@@ -12,8 +12,9 @@ import (
 )
 
 type Handler struct {
-	Service      *n.Service
-	Authenticate func(*http.Request) (string, error)
+	Service           *n.Service
+	Authenticate      func(*http.Request) (string, error)
+	AuthorizeSettings func(*http.Request) error
 }
 
 func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -42,6 +43,9 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	var out any
 	switch {
+	case path == "/admin/settings" && (r.Method == http.MethodGet || r.Method == http.MethodPut):
+		out, e = h.settings(w, r, owner)
+
 	case r.Method == http.MethodGet && path == "":
 		query, err := url.ParseQuery(r.URL.RawQuery)
 		if err != nil {
@@ -181,6 +185,32 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(out)
 }
 
+func (h Handler) settings(w http.ResponseWriter, r *http.Request, actor string) (n.Settings, error) {
+	if h.AuthorizeSettings == nil {
+		return n.Settings{}, n.ErrUnavailable
+	}
+	if err := h.AuthorizeSettings(r); err != nil {
+		return n.Settings{}, err
+	}
+	if !emptyQuery(r.URL.RawQuery) {
+		return n.Settings{}, n.ErrInput
+	}
+	if r.Method == http.MethodGet {
+		return h.Service.Settings(r.Context())
+	}
+	keys := r.Header.Values("Idempotency-Key")
+	if len(keys) != 1 {
+		return n.Settings{}, n.ErrInput
+	}
+	var in n.Settings
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&in) != nil || decoder.Decode(new(any)) != io.EOF {
+		return n.Settings{}, n.ErrInput
+	}
+	return h.Service.UpdateSettings(r.Context(), actor, keys[0], in)
+}
+
 func singleSegmentReadID(path string) (string, bool) {
 	rest, ok := strings.CutPrefix(path, "/")
 	if !ok {
@@ -207,7 +237,7 @@ func failure(w http.ResponseWriter, e error) {
 	for _, entry := range []struct {
 		err    error
 		status int
-	}{{n.ErrInput, 400}, {n.ErrUnauthenticated, 401}, {n.ErrForbidden, 403}, {n.ErrNotFound, 404}} {
+	}{{n.ErrInput, 400}, {n.ErrUnauthenticated, 401}, {n.ErrForbidden, 403}, {n.ErrNotFound, 404}, {n.ErrSettingsRevision, 409}, {n.ErrConflict, 409}} {
 		if errors.Is(e, entry.err) {
 			status = entry.status
 			code = entry.err.Error()

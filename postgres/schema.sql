@@ -231,3 +231,18 @@ CREATE OR REPLACE TRIGGER clear_closed_like_subjects AFTER INSERT ON notificatio
 FOR EACH ROW EXECUTE FUNCTION notifications.clear_closed_like_subjects();
 REVOKE ALL ON SCHEMA notifications FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA notifications FROM PUBLIC;
+
+-- Each append-only revision is also the audit record for its operator change.
+CREATE TABLE IF NOT EXISTS notifications.settings_revisions (
+ revision bigint PRIMARY KEY CHECK (revision > 0),
+ read_retention_seconds integer NOT NULL CHECK (read_retention_seconds BETWEEN 1 AND 15552000),
+ unread_retention_seconds integer NOT NULL CHECK (unread_retention_seconds BETWEEN 1 AND 31536000),
+ aggregation_seconds integer NOT NULL CHECK (aggregation_seconds BETWEEN 1 AND unread_retention_seconds),
+ actor text NOT NULL,
+ request_digest text NOT NULL,
+ previous jsonb,
+ occurred_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+ UNIQUE (actor, request_digest),
+ CHECK ((revision = 1 AND actor = '' AND request_digest = '' AND previous IS NULL)
+     OR (revision > 1 AND actor <> '' AND char_length(request_digest) = 64 AND previous IS NOT NULL))
+);

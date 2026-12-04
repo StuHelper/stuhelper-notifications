@@ -1,5 +1,5 @@
 id: notifications
-version: 0.7.0
+version: 0.8.0
 kind: module
 api: 1
 critical: false
@@ -22,8 +22,12 @@ optional:
 capabilities:
   - notifications.inbox
   - notifications.consume
+  - notifications.configure
 capability_requires:
   notifications.inbox:
+    - id: identity
+      api: 1
+  notifications.configure:
     - id: identity
       api: 1
 scenario_tests:
@@ -96,3 +100,7 @@ scenario_tests:
     - recipients_test.go#TestBatchInboxMigrationPreservesExistingData
   NT-11:
     - teacher_homepage_test.go#TestTeacherHomepageNotificationPagingUnreadAndBulkRead
+  NT-13:
+    - settings_test.go#TestNotificationSettingsLiveRevisionAndAudit
+    - settings_test.go#TestNotificationSettingsConcurrentAndHTTPAuthorization
+    - settings_test.go#TestNotificationSettingsAuditPinsRevisionAndFilters

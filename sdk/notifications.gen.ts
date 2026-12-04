@@ -110,6 +110,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 读取全站当前通知留存和聚合策略。实时核验 notifications.configure。 */
+        get: operations["getNotificationSettings"];
+        /** @description 保存新修订并自动记录操作人、时间和前后值。缩短留存后，超期通知立即从收件箱消失，并由清理任务删除。实时核验 notifications.configure。 */
+        put: operations["updateNotificationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -206,6 +224,19 @@ export interface components {
          * @enum {string}
          */
         ReasonCode: "duplicate_material" | "copyright_claim" | "community_guidelines" | "off_topic" | "privacy_exposure" | "low_quality" | "author_request" | "insufficient_evidence" | "expired_document" | "unclear_material" | "identity_mismatch" | "ineligible_status" | "eligibility_revoked" | "duplicate_binding" | "policy_violation" | "payment_channel_rejected";
+        NotificationSettings: {
+            /** @description 已读通知自首次已读起的留存秒数。 */
+            read_retention_seconds: number;
+            /** @description 未读通知自创建起的留存秒数。 */
+            unread_retention_seconds: number;
+            /** @description 互动聚合窗口秒数，最大为未读通知留存。 */
+            aggregation_seconds: number;
+            /**
+             * Format: int64
+             * @description 读取返回的当前修订。更新时提交预期修订。
+             */
+            revision: number;
+        };
         /** @description 收到回复 */
         InteractionReplyTitlePayload: {
             /** @enum {string} */
@@ -1352,6 +1383,133 @@ export interface operations {
                 };
             };
             /** @description 依赖暂不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 当前策略 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            /** @description 无效参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 未登录 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 无权访问 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 配置依赖暂不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateNotificationSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettings"];
+            };
+        };
+        responses: {
+            /** @description 已保存的修订或原幂等回执 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            /** @description 无效参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 未登录 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 无权访问 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 修订已变化或幂等键冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 配置依赖暂不可用 */
             503: {
                 headers: {
                     [name: string]: unknown;
