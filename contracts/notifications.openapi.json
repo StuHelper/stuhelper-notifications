@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "StuHelper Notifications",
-    "version": "0.5.0",
+    "version": "0.7.0",
     "description": "仅访问本人通知；业务、安全、账号通知始终开启。支持 Bearer 令牌或宿主会话 Cookie（Cookie 写请求由宿主同时执行 CSRF 防护）。时间使用 UTC RFC3339。"
   },
   "security": [
@@ -207,8 +207,15 @@
         "operationId": "markRead",
         "description": "记录本人未到保留期限的通知的首次已读时间。",
         "responses": {
-          "204": {
-            "description": "已读状态已保存，重复请求无额外效果"
+          "200": {
+            "description": "已读状态已提交，返回操作后本人的全部未读统计。重复请求保留首次已读时间。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unread"
+                }
+              }
+            }
           },
           "400": {
             "description": "无效参数",
@@ -278,8 +285,15 @@
       "delete": {
         "operationId": "deleteNotification",
         "responses": {
-          "204": {
-            "description": "通知已删除；保留 inbox 去重与修订记录，原事件重放不会恢复该通知"
+          "200": {
+            "description": "通知已删除，返回操作后本人的全部未读统计。保留投递去重记录，原事件重放不恢复通知。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unread"
+                }
+              }
+            }
           },
           "400": {
             "description": "无效参数",
@@ -350,8 +364,15 @@
         "operationId": "markAllRead",
         "description": "按筛选条件标记本人未到保留期限的未读通知。",
         "responses": {
-          "204": {
-            "description": "已读状态已保存，重复请求无额外效果"
+          "200": {
+            "description": "已读状态已提交，返回操作后本人的全部未读统计，统计范围不受写入筛选限制。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unread"
+                }
+              }
+            }
           },
           "400": {
             "description": "无效参数",
@@ -593,7 +614,7 @@
               "review",
               "comment",
               "resource",
-              "resource_removal_request",
+              "resource_request",
               "report",
               "moderation_appeal",
               "verification_application",
@@ -713,6 +734,9 @@
               },
               {
                 "$ref": "#/components/schemas/ReportRejectedTitlePayload"
+              },
+              {
+                "$ref": "#/components/schemas/ReportContentReviewedTitlePayload"
               },
               {
                 "$ref": "#/components/schemas/StudentVerificationApprovedTitlePayload"
@@ -966,6 +990,7 @@
           "notifications.resource_removal.rejected",
           "notifications.report.approved",
           "notifications.report.rejected",
+          "notifications.report.content_reviewed",
           "notifications.student_verification.approved",
           "notifications.student_verification.rejected",
           "notifications.identity_verification.approved",
@@ -1496,7 +1521,7 @@
               "kind": {
                 "type": "string",
                 "enum": [
-                  "resource_removal_request"
+                  "resource_request"
                 ]
               },
               "id": {
@@ -1557,7 +1582,7 @@
               "kind": {
                 "type": "string",
                 "enum": [
-                  "resource_removal_request"
+                  "resource_request"
                 ]
               },
               "id": {
@@ -1621,7 +1646,8 @@
               "kind": {
                 "type": "string",
                 "enum": [
-                  "report"
+                  "report",
+                  "resource_request"
                 ]
               },
               "id": {
@@ -1682,7 +1708,8 @@
               "kind": {
                 "type": "string",
                 "enum": [
-                  "report"
+                  "report",
+                  "resource_request"
                 ]
               },
               "id": {
@@ -1708,6 +1735,67 @@
               },
               "reason_code": {
                 "$ref": "#/components/schemas/ReasonCode"
+              }
+            }
+          }
+        }
+      },
+      "ReportContentReviewedTitlePayload": {
+        "type": "object",
+        "description": "被举报内容的作者查看已处理回执",
+        "required": [
+          "title_key",
+          "type",
+          "target",
+          "title_params"
+        ],
+        "properties": {
+          "title_key": {
+            "type": "string",
+            "enum": [
+              "notifications.report.content_reviewed"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "business"
+            ]
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "report"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            }
+          },
+          "title_params": {
+            "type": "object",
+            "required": [
+              "report_id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "report_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+                "description": "事件的业务对象引用。仅接受目录规定的标识符。禁止提交正文或个人敏感信息。"
               }
             }
           }
@@ -3200,7 +3288,7 @@
                   "review",
                   "comment",
                   "resource",
-                  "resource_removal_request",
+                  "resource_request",
                   "report",
                   "moderation_appeal",
                   "verification_application",
@@ -3297,7 +3385,7 @@
                   "review",
                   "comment",
                   "resource",
-                  "resource_removal_request",
+                  "resource_request",
                   "report",
                   "moderation_appeal",
                   "verification_application",
@@ -3394,7 +3482,7 @@
                   "review",
                   "comment",
                   "resource",
-                  "resource_removal_request",
+                  "resource_request",
                   "report",
                   "moderation_appeal",
                   "verification_application",
@@ -3560,7 +3648,7 @@
       "description": "资料下架申请通过",
       "type": "business",
       "target_kinds": [
-        "resource_removal_request"
+        "resource_request"
       ],
       "parameters": [
         "request_id"
@@ -3570,7 +3658,7 @@
       "description": "资料下架申请驳回",
       "type": "business",
       "target_kinds": [
-        "resource_removal_request"
+        "resource_request"
       ],
       "parameters": [
         "request_id"
@@ -3583,7 +3671,8 @@
       "description": "举报处理通过",
       "type": "business",
       "target_kinds": [
-        "report"
+        "report",
+        "resource_request"
       ],
       "parameters": [
         "report_id"
@@ -3593,13 +3682,24 @@
       "description": "举报处理驳回",
       "type": "business",
       "target_kinds": [
-        "report"
+        "report",
+        "resource_request"
       ],
       "parameters": [
         "report_id"
       ],
       "optional_parameters": [
         "reason_code"
+      ]
+    },
+    "notifications.report.content_reviewed": {
+      "description": "被举报内容的作者查看已处理回执",
+      "type": "business",
+      "target_kinds": [
+        "report"
+      ],
+      "parameters": [
+        "report_id"
       ]
     },
     "notifications.student_verification.approved": {
@@ -3873,7 +3973,7 @@
         "review",
         "comment",
         "resource",
-        "resource_removal_request",
+        "resource_request",
         "report",
         "moderation_appeal",
         "verification_application",
@@ -3901,7 +4001,7 @@
         "review",
         "comment",
         "resource",
-        "resource_removal_request",
+        "resource_request",
         "report",
         "moderation_appeal",
         "verification_application",
@@ -3929,7 +4029,7 @@
         "review",
         "comment",
         "resource",
-        "resource_removal_request",
+        "resource_request",
         "report",
         "moderation_appeal",
         "verification_application",

@@ -33,7 +33,7 @@ func TestTitleCatalogAdmissionAndRejectedWrites(t *testing.T) {
 	if e := json.Unmarshal(n.OpenAPI(), &contract); e != nil {
 		t.Fatal(e)
 	}
-	if len(contract.Catalog) != 35 {
+	if len(contract.Catalog) != 36 {
 		t.Fatal("catalog coverage changed", len(contract.Catalog))
 	}
 	serial := 0
@@ -160,7 +160,7 @@ func TestInteractionTitleUsesServerAggregateCount(t *testing.T) {
 			deliver(t, f, d)
 		}
 	}
-	page, e := f.s.List(ctx, "alice", "", 100)
+	page, e := f.s.ListFiltered(ctx, "alice", n.ListQuery{Limit: 100})
 	if e != nil || len(page.Items) != 2 {
 		t.Fatal(page, e)
 	}

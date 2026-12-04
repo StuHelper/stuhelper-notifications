@@ -34,7 +34,7 @@ func TestStrictUUIDValidationRejectsNonCanonicalFormatsWith400(t *testing.T) {
 	}
 
 	for _, badID := range nonCanonical {
-		if err := f.s.MarkRead(ctx, "alice", badID); !errors.Is(err, n.ErrInput) {
+		if _, err := f.s.MarkRead(ctx, "alice", badID); !errors.Is(err, n.ErrInput) {
 			t.Fatalf("MarkRead(%q): expected ErrInput, got %v", badID, err)
 		}
 
@@ -43,7 +43,7 @@ func TestStrictUUIDValidationRejectsNonCanonicalFormatsWith400(t *testing.T) {
 			ID:        badID,
 		})
 		encoded := base64.RawURLEncoding.EncodeToString(rawCursor)
-		if _, err := f.s.List(ctx, "alice", encoded, 10); !errors.Is(err, n.ErrInput) {
+		if _, err := f.s.ListFiltered(ctx, "alice", n.ListQuery{Cursor: encoded, Limit: 10}); !errors.Is(err, n.ErrInput) {
 			t.Fatalf("List cursor(%q): expected ErrInput, got %v", badID, err)
 		}
 
@@ -67,15 +67,15 @@ func TestStrictUUIDValidationRejectsNonCanonicalFormatsWith400(t *testing.T) {
 	}
 
 	// Canonical 36-char UUID (including uppercase hex) is normalized and marks the notification read.
-	unreadBefore, err := f.s.Unread(ctx, "alice")
-	if err != nil || unreadBefore != 1 {
+	unreadBefore, err := f.s.UnreadSummary(ctx, "alice")
+	if err != nil || unreadBefore.Count != 1 {
 		t.Fatal(unreadBefore, err)
 	}
-	if err := f.s.MarkRead(ctx, "alice", strings.ToUpper(realID)); err != nil {
+	if _, err := f.s.MarkRead(ctx, "alice", strings.ToUpper(realID)); err != nil {
 		t.Fatalf("canonical uppercase UUID failed: %v", err)
 	}
-	unreadAfter, err := f.s.Unread(ctx, "alice")
-	if err != nil || unreadAfter != 0 {
+	unreadAfter, err := f.s.UnreadSummary(ctx, "alice")
+	if err != nil || unreadAfter.Count != 0 {
 		t.Fatal(unreadAfter, err)
 	}
 }
@@ -124,16 +124,16 @@ func TestStrictUTF8ControlAndWhitespaceValidation(t *testing.T) {
 
 		on := true
 		const validUUID = "00000000-0000-0000-0000-000000000001"
-		if _, err := f.s.List(ctx, bv.val, "", 10); !errors.Is(err, n.ErrInput) {
+		if _, err := f.s.ListFiltered(ctx, bv.val, n.ListQuery{Limit: 10}); !errors.Is(err, n.ErrInput) {
 			t.Fatalf("List owner=%s: expected ErrInput, got %v", bv.name, err)
 		}
-		if _, err := f.s.Unread(ctx, bv.val); !errors.Is(err, n.ErrInput) {
+		if _, err := f.s.UnreadSummary(ctx, bv.val); !errors.Is(err, n.ErrInput) {
 			t.Fatalf("Unread owner=%s: expected ErrInput, got %v", bv.name, err)
 		}
-		if err := f.s.MarkRead(ctx, bv.val, validUUID); !errors.Is(err, n.ErrInput) {
+		if _, err := f.s.MarkRead(ctx, bv.val, validUUID); !errors.Is(err, n.ErrInput) {
 			t.Fatalf("MarkRead owner=%s: expected ErrInput, got %v", bv.name, err)
 		}
-		if err := f.s.MarkAllRead(ctx, bv.val); !errors.Is(err, n.ErrInput) {
+		if _, err := f.s.MarkAllReadFiltered(ctx, bv.val, n.ReadFilter{}); !errors.Is(err, n.ErrInput) {
 			t.Fatalf("MarkAllRead owner=%s: expected ErrInput, got %v", bv.name, err)
 		}
 		if _, err := f.s.Preferences(ctx, bv.val); !errors.Is(err, n.ErrInput) {

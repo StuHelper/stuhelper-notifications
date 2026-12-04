@@ -32,7 +32,7 @@ func TestCheckRuntimeEnforcesLeastPrivilegeAndOwnership(t *testing.T) {
 	if err := emptyRepo.CheckRuntime(ctx); !errors.Is(err, n.ErrUnavailable) || n.UnavailableReason(err) != n.ReasonDatabaseNil {
 		t.Fatalf("nil DB CheckRuntime: expected %s, got %v", n.ReasonDatabaseNil, err)
 	}
-	if _, err := emptyRepo.Unread(ctx, "alice", f.now.Add(-24*time.Hour)); !errors.Is(err, n.ErrUnavailable) || n.UnavailableReason(err) != n.ReasonDatabaseNil {
+	if _, err := emptyRepo.UnreadSummary(ctx, "alice", f.now.Add(-24*time.Hour)); !errors.Is(err, n.ErrUnavailable) || n.UnavailableReason(err) != n.ReasonDatabaseNil {
 		t.Fatalf("nil DB Unread: expected %s, got %v", n.ReasonDatabaseNil, err)
 	}
 
@@ -52,8 +52,12 @@ func TestCheckRuntimeEnforcesLeastPrivilegeAndOwnership(t *testing.T) {
 			`GRANT USAGE ON SCHEMA notifications TO ` + role + `; ` +
 			`GRANT SELECT,INSERT,UPDATE,DELETE ON notifications.items,notifications.preferences TO ` + role + `; ` +
 			`GRANT SELECT,INSERT,UPDATE ON notifications.revisions TO ` + role + `; ` +
-			`GRANT SELECT,INSERT ON notifications.inbox,notifications.closed_owners,notifications.like_subjects TO ` + role + `; `
-		if _, err := f.db.Exec(base + grantSQL); err != nil {
+			`GRANT SELECT,INSERT ON notifications.inbox,notifications.closed_owners,notifications.like_subjects TO ` + role + `; ` +
+			grantMaintenanceFunctions + role + `; `
+		if grantSQL != "" {
+			base += grantSQL + role
+		}
+		if _, err := f.db.Exec(base); err != nil {
 			t.Fatal(suffix, err)
 		}
 		t.Cleanup(func() {
@@ -81,31 +85,16 @@ func TestCheckRuntimeEnforcesLeastPrivilegeAndOwnership(t *testing.T) {
 		{"missing_items_delete", "REVOKE DELETE ON notifications.items FROM ", n.ReasonRuntimeMissingDelete},
 		{"missing_preferences_delete", "REVOKE DELETE ON notifications.preferences FROM ", n.ReasonRuntimeMissingDelete},
 		{"missing_schema_usage", "REVOKE USAGE ON SCHEMA notifications FROM ", n.ReasonRuntimeMissingSchema},
+		{"missing_inbox_pruner", "REVOKE EXECUTE ON FUNCTION notifications.prune_inbox_details(integer) FROM ", n.ReasonRuntimeMissingExecute},
+		{"missing_closure_completion", "REVOKE EXECUTE ON FUNCTION notifications.mark_closure_completed(text,text,timestamptz) FROM ", n.ReasonRuntimeMissingExecute},
+		{"missing_closure_pruner", "REVOKE EXECUTE ON FUNCTION notifications.prune_closure_markers(integer) FROM ", n.ReasonRuntimeMissingExecute},
 		{"granted_inbox_truncate", "GRANT TRUNCATE ON notifications.inbox TO ", n.ReasonRuntimeUnsafePrivilege},
 		{"granted_closure_update", "GRANT UPDATE ON notifications.closed_owners TO ", n.ReasonRuntimeUnsafePrivilege},
 		{"granted_revisions_truncate", "GRANT TRUNCATE ON notifications.revisions TO ", n.ReasonRuntimeUnsafePrivilege},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			role := fmt.Sprintf("rt_%s_%d", tc.name, time.Now().UnixNano())
-			base := `CREATE ROLE ` + role + ` LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE; ` +
-				`GRANT USAGE ON SCHEMA notifications TO ` + role + `; ` +
-				`GRANT SELECT,INSERT,UPDATE,DELETE ON notifications.items,notifications.preferences TO ` + role + `; ` +
-				`GRANT SELECT,INSERT,UPDATE ON notifications.revisions TO ` + role + `; ` +
-				`GRANT SELECT,INSERT ON notifications.inbox,notifications.closed_owners,notifications.like_subjects TO ` + role + `; ` +
-				tc.sql + role
-			if _, err := f.db.Exec(base); err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() {
-				_, _ = f.db.Exec(`DROP OWNED BY ` + role + `; DROP ROLE IF EXISTS ` + role)
-			})
-			rc := dsnCfg.Copy()
-			rc.Database = currentDB
-			rc.User = role
-			db := stdlib.OpenDB(*rc)
-			t.Cleanup(func() { db.Close() })
-			repo := &postgres.Repository{DB: db}
+			repo := openAsRole(t, tc.name, tc.sql)
 			if err := repo.CheckRuntime(ctx); !errors.Is(err, n.ErrUnavailable) || n.UnavailableReason(err) != tc.reason {
 				t.Fatalf("%s: expected reason %s, got %v (reason=%q)", tc.name, tc.reason, err, n.UnavailableReason(err))
 			}
@@ -205,7 +194,7 @@ func TestURIDSNSetupAndDesensitizedDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := diagSvc.List(ctx, "alice", "", 10)
+	page, err := diagSvc.ListFiltered(ctx, "alice", n.ListQuery{Limit: 10})
 	if err != nil || len(page.Items) != 1 || page.Items[0].TargetStatus != "unavailable" {
 		t.Fatal(page, err)
 	}

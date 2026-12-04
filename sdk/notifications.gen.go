@@ -935,13 +935,16 @@ func (e ReasonCode) Valid() bool {
 
 // Defines values for ReportApprovedTitlePayloadTargetKind.
 const (
-	ReportApprovedTitlePayloadTargetKindReport ReportApprovedTitlePayloadTargetKind = "report"
+	ReportApprovedTitlePayloadTargetKindReport          ReportApprovedTitlePayloadTargetKind = "report"
+	ReportApprovedTitlePayloadTargetKindResourceRequest ReportApprovedTitlePayloadTargetKind = "resource_request"
 )
 
 // Valid indicates whether the value is a known member of the ReportApprovedTitlePayloadTargetKind enum.
 func (e ReportApprovedTitlePayloadTargetKind) Valid() bool {
 	switch e {
 	case ReportApprovedTitlePayloadTargetKindReport:
+		return true
+	case ReportApprovedTitlePayloadTargetKindResourceRequest:
 		return true
 	default:
 		return false
@@ -978,15 +981,63 @@ func (e ReportApprovedTitlePayloadType) Valid() bool {
 	}
 }
 
+// Defines values for ReportContentReviewedTitlePayloadTargetKind.
+const (
+	ReportContentReviewedTitlePayloadTargetKindReport ReportContentReviewedTitlePayloadTargetKind = "report"
+)
+
+// Valid indicates whether the value is a known member of the ReportContentReviewedTitlePayloadTargetKind enum.
+func (e ReportContentReviewedTitlePayloadTargetKind) Valid() bool {
+	switch e {
+	case ReportContentReviewedTitlePayloadTargetKindReport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportContentReviewedTitlePayloadTitleKey.
+const (
+	ReportContentReviewedTitlePayloadTitleKeyNotificationsReportContentReviewed ReportContentReviewedTitlePayloadTitleKey = "notifications.report.content_reviewed"
+)
+
+// Valid indicates whether the value is a known member of the ReportContentReviewedTitlePayloadTitleKey enum.
+func (e ReportContentReviewedTitlePayloadTitleKey) Valid() bool {
+	switch e {
+	case ReportContentReviewedTitlePayloadTitleKeyNotificationsReportContentReviewed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportContentReviewedTitlePayloadType.
+const (
+	ReportContentReviewedTitlePayloadTypeBusiness ReportContentReviewedTitlePayloadType = "business"
+)
+
+// Valid indicates whether the value is a known member of the ReportContentReviewedTitlePayloadType enum.
+func (e ReportContentReviewedTitlePayloadType) Valid() bool {
+	switch e {
+	case ReportContentReviewedTitlePayloadTypeBusiness:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReportRejectedTitlePayloadTargetKind.
 const (
-	ReportRejectedTitlePayloadTargetKindReport ReportRejectedTitlePayloadTargetKind = "report"
+	ReportRejectedTitlePayloadTargetKindReport          ReportRejectedTitlePayloadTargetKind = "report"
+	ReportRejectedTitlePayloadTargetKindResourceRequest ReportRejectedTitlePayloadTargetKind = "resource_request"
 )
 
 // Valid indicates whether the value is a known member of the ReportRejectedTitlePayloadTargetKind enum.
 func (e ReportRejectedTitlePayloadTargetKind) Valid() bool {
 	switch e {
 	case ReportRejectedTitlePayloadTargetKindReport:
+		return true
+	case ReportRejectedTitlePayloadTargetKindResourceRequest:
 		return true
 	default:
 		return false
@@ -1025,13 +1076,13 @@ func (e ReportRejectedTitlePayloadType) Valid() bool {
 
 // Defines values for ResourceRemovalApprovedTitlePayloadTargetKind.
 const (
-	ResourceRemovalApprovedTitlePayloadTargetKindResourceRemovalRequest ResourceRemovalApprovedTitlePayloadTargetKind = "resource_removal_request"
+	ResourceRemovalApprovedTitlePayloadTargetKindResourceRequest ResourceRemovalApprovedTitlePayloadTargetKind = "resource_request"
 )
 
 // Valid indicates whether the value is a known member of the ResourceRemovalApprovedTitlePayloadTargetKind enum.
 func (e ResourceRemovalApprovedTitlePayloadTargetKind) Valid() bool {
 	switch e {
-	case ResourceRemovalApprovedTitlePayloadTargetKindResourceRemovalRequest:
+	case ResourceRemovalApprovedTitlePayloadTargetKindResourceRequest:
 		return true
 	default:
 		return false
@@ -1070,13 +1121,13 @@ func (e ResourceRemovalApprovedTitlePayloadType) Valid() bool {
 
 // Defines values for ResourceRemovalRejectedTitlePayloadTargetKind.
 const (
-	ResourceRemovalRejectedTitlePayloadTargetKindResourceRemovalRequest ResourceRemovalRejectedTitlePayloadTargetKind = "resource_removal_request"
+	ResourceRemovalRejectedTitlePayloadTargetKindResourceRequest ResourceRemovalRejectedTitlePayloadTargetKind = "resource_request"
 )
 
 // Valid indicates whether the value is a known member of the ResourceRemovalRejectedTitlePayloadTargetKind enum.
 func (e ResourceRemovalRejectedTitlePayloadTargetKind) Valid() bool {
 	switch e {
-	case ResourceRemovalRejectedTitlePayloadTargetKindResourceRemovalRequest:
+	case ResourceRemovalRejectedTitlePayloadTargetKindResourceRequest:
 		return true
 	default:
 		return false
@@ -1346,7 +1397,7 @@ const (
 	SystemAccountTitlePayloadTargetKindModerationAppeal           SystemAccountTitlePayloadTargetKind = "moderation_appeal"
 	SystemAccountTitlePayloadTargetKindReport                     SystemAccountTitlePayloadTargetKind = "report"
 	SystemAccountTitlePayloadTargetKindResource                   SystemAccountTitlePayloadTargetKind = "resource"
-	SystemAccountTitlePayloadTargetKindResourceRemovalRequest     SystemAccountTitlePayloadTargetKind = "resource_removal_request"
+	SystemAccountTitlePayloadTargetKindResourceRequest            SystemAccountTitlePayloadTargetKind = "resource_request"
 	SystemAccountTitlePayloadTargetKindReview                     SystemAccountTitlePayloadTargetKind = "review"
 	SystemAccountTitlePayloadTargetKindStorageContribution        SystemAccountTitlePayloadTargetKind = "storage_contribution"
 	SystemAccountTitlePayloadTargetKindTeacherApplication         SystemAccountTitlePayloadTargetKind = "teacher_application"
@@ -1371,7 +1422,7 @@ func (e SystemAccountTitlePayloadTargetKind) Valid() bool {
 		return true
 	case SystemAccountTitlePayloadTargetKindResource:
 		return true
-	case SystemAccountTitlePayloadTargetKindResourceRemovalRequest:
+	case SystemAccountTitlePayloadTargetKindResourceRequest:
 		return true
 	case SystemAccountTitlePayloadTargetKindReview:
 		return true
@@ -1451,7 +1502,7 @@ const (
 	SystemNoticeTitlePayloadTargetKindModerationAppeal           SystemNoticeTitlePayloadTargetKind = "moderation_appeal"
 	SystemNoticeTitlePayloadTargetKindReport                     SystemNoticeTitlePayloadTargetKind = "report"
 	SystemNoticeTitlePayloadTargetKindResource                   SystemNoticeTitlePayloadTargetKind = "resource"
-	SystemNoticeTitlePayloadTargetKindResourceRemovalRequest     SystemNoticeTitlePayloadTargetKind = "resource_removal_request"
+	SystemNoticeTitlePayloadTargetKindResourceRequest            SystemNoticeTitlePayloadTargetKind = "resource_request"
 	SystemNoticeTitlePayloadTargetKindReview                     SystemNoticeTitlePayloadTargetKind = "review"
 	SystemNoticeTitlePayloadTargetKindStorageContribution        SystemNoticeTitlePayloadTargetKind = "storage_contribution"
 	SystemNoticeTitlePayloadTargetKindTeacherApplication         SystemNoticeTitlePayloadTargetKind = "teacher_application"
@@ -1476,7 +1527,7 @@ func (e SystemNoticeTitlePayloadTargetKind) Valid() bool {
 		return true
 	case SystemNoticeTitlePayloadTargetKindResource:
 		return true
-	case SystemNoticeTitlePayloadTargetKindResourceRemovalRequest:
+	case SystemNoticeTitlePayloadTargetKindResourceRequest:
 		return true
 	case SystemNoticeTitlePayloadTargetKindReview:
 		return true
@@ -1556,7 +1607,7 @@ const (
 	SystemSecurityTitlePayloadTargetKindModerationAppeal           SystemSecurityTitlePayloadTargetKind = "moderation_appeal"
 	SystemSecurityTitlePayloadTargetKindReport                     SystemSecurityTitlePayloadTargetKind = "report"
 	SystemSecurityTitlePayloadTargetKindResource                   SystemSecurityTitlePayloadTargetKind = "resource"
-	SystemSecurityTitlePayloadTargetKindResourceRemovalRequest     SystemSecurityTitlePayloadTargetKind = "resource_removal_request"
+	SystemSecurityTitlePayloadTargetKindResourceRequest            SystemSecurityTitlePayloadTargetKind = "resource_request"
 	SystemSecurityTitlePayloadTargetKindReview                     SystemSecurityTitlePayloadTargetKind = "review"
 	SystemSecurityTitlePayloadTargetKindStorageContribution        SystemSecurityTitlePayloadTargetKind = "storage_contribution"
 	SystemSecurityTitlePayloadTargetKindTeacherApplication         SystemSecurityTitlePayloadTargetKind = "teacher_application"
@@ -1581,7 +1632,7 @@ func (e SystemSecurityTitlePayloadTargetKind) Valid() bool {
 		return true
 	case SystemSecurityTitlePayloadTargetKindResource:
 		return true
-	case SystemSecurityTitlePayloadTargetKindResourceRemovalRequest:
+	case SystemSecurityTitlePayloadTargetKindResourceRequest:
 		return true
 	case SystemSecurityTitlePayloadTargetKindReview:
 		return true
@@ -1661,7 +1712,7 @@ const (
 	TargetKindModerationAppeal           TargetKind = "moderation_appeal"
 	TargetKindReport                     TargetKind = "report"
 	TargetKindResource                   TargetKind = "resource"
-	TargetKindResourceRemovalRequest     TargetKind = "resource_removal_request"
+	TargetKindResourceRequest            TargetKind = "resource_request"
 	TargetKindReview                     TargetKind = "review"
 	TargetKindStorageContribution        TargetKind = "storage_contribution"
 	TargetKindTeacherApplication         TargetKind = "teacher_application"
@@ -1687,7 +1738,7 @@ func (e TargetKind) Valid() bool {
 		return true
 	case TargetKindResource:
 		return true
-	case TargetKindResourceRemovalRequest:
+	case TargetKindResourceRequest:
 		return true
 	case TargetKindReview:
 		return true
@@ -1952,6 +2003,7 @@ const (
 	TitleKeyNotificationsInteractionLike                       TitleKey = "notifications.interaction.like"
 	TitleKeyNotificationsInteractionReply                      TitleKey = "notifications.interaction.reply"
 	TitleKeyNotificationsReportApproved                        TitleKey = "notifications.report.approved"
+	TitleKeyNotificationsReportContentReviewed                 TitleKey = "notifications.report.content_reviewed"
 	TitleKeyNotificationsReportRejected                        TitleKey = "notifications.report.rejected"
 	TitleKeyNotificationsResourceRemovalApproved               TitleKey = "notifications.resource_removal.approved"
 	TitleKeyNotificationsResourceRemovalRejected               TitleKey = "notifications.resource_removal.rejected"
@@ -2006,6 +2058,8 @@ func (e TitleKey) Valid() bool {
 	case TitleKeyNotificationsInteractionReply:
 		return true
 	case TitleKeyNotificationsReportApproved:
+		return true
+	case TitleKeyNotificationsReportContentReviewed:
 		return true
 	case TitleKeyNotificationsReportRejected:
 		return true
@@ -2771,6 +2825,29 @@ type ReportApprovedTitlePayloadTitleKey string
 
 // ReportApprovedTitlePayloadType defines model for ReportApprovedTitlePayload.Type.
 type ReportApprovedTitlePayloadType string
+
+// ReportContentReviewedTitlePayload 被举报内容的作者查看已处理回执
+type ReportContentReviewedTitlePayload struct {
+	Target struct {
+		Id   string                                      `json:"id"`
+		Kind ReportContentReviewedTitlePayloadTargetKind `json:"kind"`
+	} `json:"target"`
+	TitleKey    ReportContentReviewedTitlePayloadTitleKey `json:"title_key"`
+	TitleParams struct {
+		// ReportId 事件的业务对象引用。仅接受目录规定的标识符。禁止提交正文或个人敏感信息。
+		ReportId string `json:"report_id"`
+	} `json:"title_params"`
+	Type ReportContentReviewedTitlePayloadType `json:"type"`
+}
+
+// ReportContentReviewedTitlePayloadTargetKind defines model for ReportContentReviewedTitlePayload.Target.Kind.
+type ReportContentReviewedTitlePayloadTargetKind string
+
+// ReportContentReviewedTitlePayloadTitleKey defines model for ReportContentReviewedTitlePayload.TitleKey.
+type ReportContentReviewedTitlePayloadTitleKey string
+
+// ReportContentReviewedTitlePayloadType defines model for ReportContentReviewedTitlePayload.Type.
+type ReportContentReviewedTitlePayloadType string
 
 // ReportRejectedTitlePayload 举报处理驳回
 type ReportRejectedTitlePayload struct {
@@ -3588,6 +3665,32 @@ func (t *Notification) FromReportRejectedTitlePayload(v ReportRejectedTitlePaylo
 
 // MergeReportRejectedTitlePayload performs a merge with any union data inside the Notification, using the provided ReportRejectedTitlePayload
 func (t *Notification) MergeReportRejectedTitlePayload(v ReportRejectedTitlePayload) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsReportContentReviewedTitlePayload returns the union data inside the Notification as a ReportContentReviewedTitlePayload
+func (t Notification) AsReportContentReviewedTitlePayload() (ReportContentReviewedTitlePayload, error) {
+	var body ReportContentReviewedTitlePayload
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromReportContentReviewedTitlePayload overwrites any union data inside the Notification as the provided ReportContentReviewedTitlePayload
+func (t *Notification) FromReportContentReviewedTitlePayload(v ReportContentReviewedTitlePayload) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeReportContentReviewedTitlePayload performs a merge with any union data inside the Notification, using the provided ReportContentReviewedTitlePayload
+func (t *Notification) MergeReportContentReviewedTitlePayload(v ReportContentReviewedTitlePayload) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -5335,6 +5438,8 @@ func (r SetPreferencesResponse) ContentType() string {
 type MarkAllReadResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Unread
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -5345,6 +5450,11 @@ type MarkAllReadResponse struct {
 	JSON404 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MarkAllReadResponse) GetJSON200() *Unread {
+	return r.JSON200
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -5480,6 +5590,8 @@ func (r GetUnreadCountResponse) ContentType() string {
 type DeleteNotificationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Unread
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -5490,6 +5602,11 @@ type DeleteNotificationResponse struct {
 	JSON404 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteNotificationResponse) GetJSON200() *Unread {
+	return r.JSON200
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -5549,6 +5666,8 @@ func (r DeleteNotificationResponse) ContentType() string {
 type MarkReadResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Unread
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -5559,6 +5678,11 @@ type MarkReadResponse struct {
 	JSON404 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MarkReadResponse) GetJSON200() *Unread {
+	return r.JSON200
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -5914,8 +6038,12 @@ func ParseMarkAllReadResponse(rsp *http.Response) (*MarkAllReadResponse, error) 
 	}
 
 	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Unread
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Error
@@ -6032,8 +6160,12 @@ func ParseDeleteNotificationResponse(rsp *http.Response) (*DeleteNotificationRes
 	}
 
 	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Unread
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Error
@@ -6089,8 +6221,12 @@ func ParseMarkReadResponse(rsp *http.Response) (*MarkReadResponse, error) {
 	}
 
 	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Unread
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Error

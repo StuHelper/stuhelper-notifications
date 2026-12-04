@@ -83,7 +83,7 @@ func (s *Service) Consume(ctx context.Context, d Event) (res Result, retErr erro
 			Duration:   time.Since(started),
 		})
 	}()
-	if d.Revision < 1 || !valid(d.Subject, 512) || !valid(d.EventType, 128) || !valid(d.ID, 256) || !valid(d.Source, 80) || !valid(d.Target.Kind, 80) || !valid(d.Target.ID, 256) || !valid(d.TitleKey, 256) {
+	if d.Revision < 1 || !valid(d.Subject, 512) || !valid(d.EventType, 128) || !valid(d.ID, 256) || !valid(d.Source, 80) {
 		return Result{}, ErrInput
 	}
 	// Bound the submitted list before sorting and deduplicating.
@@ -98,8 +98,19 @@ func (s *Service) Consume(ctx context.Context, d Event) (res Result, retErr erro
 	}
 	slices.Sort(recipients)
 	d.Recipients = slices.Compact(recipients)
-	if err := validateTitle(d); err != nil {
+	if err := validateTitle(d.Type, d.defaultPresentation()); err != nil {
 		return Result{}, err
+	}
+	if len(d.Presentations) > len(d.Recipients) || (len(d.Presentations) != 0 && d.Type != "business") {
+		return Result{}, ErrInput
+	}
+	for recipient, presentation := range d.Presentations {
+		if _, ok := slices.BinarySearch(d.Recipients, recipient); !ok {
+			return Result{}, ErrInput
+		}
+		if err := validateTitle(d.Type, presentation); err != nil {
+			return Result{}, err
+		}
 	}
 	raw, err := json.Marshal(d)
 	if err != nil {
@@ -118,13 +129,7 @@ func (s *Service) Consume(ctx context.Context, d Event) (res Result, retErr erro
 		}
 		return Result{}, ErrInput
 	}
-	if clocked, ok := s.repo.(ClockedConsumerRepository); ok {
-		return clocked.ConsumeWithClock(ctx, d, digest, func() time.Time { return s.now().UTC() }, s.config.AggregationWindow)
-	}
-	return s.repo.Consume(ctx, d, digest, s.now().UTC(), s.config.AggregationWindow)
-}
-func (s *Service) List(ctx context.Context, owner, after string, limit int) (Page, error) {
-	return s.ListFiltered(ctx, owner, ListQuery{Cursor: after, Limit: limit})
+	return s.repo.Consume(ctx, d, digest, s.now, s.config.AggregationWindow)
 }
 
 func (s *Service) ListFiltered(ctx context.Context, owner string, q ListQuery) (Page, error) {
@@ -182,55 +187,43 @@ func (s *Service) ListFiltered(ctx context.Context, owner string, q ListQuery) (
 	}
 	return out, nil
 }
-func (s *Service) Unread(ctx context.Context, owner string) (int64, error) {
-	summary, err := s.UnreadSummary(ctx, owner)
-	if err != nil {
-		return 0, err
-	}
-	return summary.Count, nil
-}
 func (s *Service) UnreadSummary(ctx context.Context, owner string) (UnreadSummary, error) {
 	if e := ownerOK(owner); e != nil {
 		return UnreadSummary{}, e
 	}
 	return s.repo.UnreadSummary(ctx, owner, s.now().UTC().Add(-s.config.UnreadRetention))
 }
-func (s *Service) MarkRead(ctx context.Context, owner, id string) error {
+func (s *Service) MarkRead(ctx context.Context, owner, id string) (UnreadSummary, error) {
 	if e := ownerOK(owner); e != nil {
-		return e
+		return UnreadSummary{}, e
 	}
 	normalized, e := parseUUID(id)
 	if e != nil {
-		return ErrInput
+		return UnreadSummary{}, ErrInput
 	}
-	now := s.now().UTC()
-	return s.repo.MarkRead(ctx, owner, normalized, now, s.retentionCutoffs(now))
+	return s.repo.MarkRead(ctx, owner, normalized, s.retentionTime)
 }
-func (s *Service) MarkAllRead(ctx context.Context, owner string) error {
-	return s.MarkAllReadFiltered(ctx, owner, ReadFilter{})
-}
-func (s *Service) MarkAllReadFiltered(ctx context.Context, owner string, filter ReadFilter) error {
+func (s *Service) MarkAllReadFiltered(ctx context.Context, owner string, filter ReadFilter) (UnreadSummary, error) {
 	if e := ownerOK(owner); e != nil {
-		return e
+		return UnreadSummary{}, e
 	}
 	if filter.Box != "" && !validBox(filter.Box) {
-		return ErrInput
+		return UnreadSummary{}, ErrInput
 	}
 	if filter.Type != "" && !validNotificationType(filter.Type) {
-		return ErrInput
+		return UnreadSummary{}, ErrInput
 	}
-	now := s.now().UTC()
-	return s.repo.MarkAllReadFiltered(ctx, owner, filter, now, now.Add(-s.config.UnreadRetention))
+	return s.repo.MarkAllReadFiltered(ctx, owner, filter, s.retentionTime)
 }
-func (s *Service) Delete(ctx context.Context, owner, id string) error {
+func (s *Service) Delete(ctx context.Context, owner, id string) (UnreadSummary, error) {
 	if e := ownerOK(owner); e != nil {
-		return e
+		return UnreadSummary{}, e
 	}
 	normalized, err := parseUUID(id)
 	if err != nil {
-		return ErrInput
+		return UnreadSummary{}, err
 	}
-	return s.repo.Delete(ctx, owner, normalized)
+	return s.repo.Delete(ctx, owner, normalized, s.retentionTime)
 }
 func (s *Service) Preferences(ctx context.Context, owner string) (Preferences, error) {
 	if e := ownerOK(owner); e != nil {
@@ -251,6 +244,11 @@ func (s *Service) UpdatePreferences(ctx context.Context, owner string, patch Pre
 
 func (s *Service) retentionCutoffs(now time.Time) RetentionCutoffs {
 	return RetentionCutoffs{Read: now.Add(-s.config.ReadRetention), Unread: now.Add(-s.config.UnreadRetention)}
+}
+
+func (s *Service) retentionTime() (time.Time, RetentionCutoffs) {
+	now := s.now().UTC()
+	return now, s.retentionCutoffs(now)
 }
 
 // Cleanup performs one bounded batch. The host schedules further batches.
@@ -284,9 +282,4 @@ func (s *Service) CloseAccount(ctx context.Context, owner, closureID string) err
 		return ErrUnavailable
 	}
 	return closer.CloseAccount(ctx, owner, closureID, s.now().UTC())
-}
-
-// CloseOwner is an alias for CloseAccount matching owner-key closure callers.
-func (s *Service) CloseOwner(ctx context.Context, owner, closureID string) error {
-	return s.CloseAccount(ctx, owner, closureID)
 }
