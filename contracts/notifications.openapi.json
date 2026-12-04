@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "StuHelper Notifications",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "description": "仅访问本人通知；业务、安全、账号通知始终开启。支持 Bearer 令牌或宿主会话 Cookie（Cookie 写请求由宿主同时执行 CSRF 防护）。时间使用 UTC RFC3339。"
   },
   "security": [
@@ -596,6 +596,153 @@
           }
         }
       }
+    },
+    "/api/v1/notifications/admin/settings": {
+      "get": {
+        "operationId": "getNotificationSettings",
+        "description": "读取全站当前通知留存和聚合策略。实时核验 notifications.configure。",
+        "responses": {
+          "200": {
+            "description": "当前策略",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权访问",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "配置依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateNotificationSettings",
+        "description": "保存新修订并自动记录操作人、时间和前后值。缩短留存后，超期通知立即从收件箱消失，并由清理任务删除。实时核验 notifications.configure。",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已保存的修订或原幂等回执",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效参数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权访问",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "修订已变化或幂等键冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "配置依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1041,6 +1188,42 @@
           "payment_channel_rejected"
         ],
         "description": "封闭原因码枚举，由客户端八语言字典翻译，禁止传入自由文本或审核员备注。"
+      },
+      "NotificationSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "read_retention_seconds",
+          "unread_retention_seconds",
+          "aggregation_seconds",
+          "revision"
+        ],
+        "properties": {
+          "read_retention_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 15552000,
+            "description": "已读通知自首次已读起的留存秒数。"
+          },
+          "unread_retention_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31536000,
+            "description": "未读通知自创建起的留存秒数。"
+          },
+          "aggregation_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31536000,
+            "description": "互动聚合窗口秒数，最大为未读通知留存。"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "读取返回的当前修订。更新时提交预期修订。"
+          }
+        }
       },
       "InteractionReplyTitlePayload": {
         "type": "object",

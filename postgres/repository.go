@@ -99,14 +99,14 @@ func (r *Repository) CheckRuntime(ctx context.Context) error {
 		return n.UnavailableError{Reason: n.ReasonRuntimeMissingSchema}
 	}
 	var unsafe bool
-	e = db.QueryRowContext(ctx, `SELECT rolsuper OR rolcreaterole OR rolcreatedb OR has_schema_privilege(current_user,'notifications','CREATE') OR has_table_privilege(current_user,'notifications.inbox','UPDATE,DELETE,TRUNCATE') OR has_table_privilege(current_user,'notifications.revisions','DELETE,TRUNCATE') OR has_table_privilege(current_user,'notifications.like_subjects','UPDATE,DELETE,TRUNCATE') OR has_table_privilege(current_user,'notifications.closed_owners','UPDATE,DELETE,TRUNCATE') OR EXISTS (SELECT 1 FROM pg_namespace WHERE nspname='notifications' AND pg_has_role(current_user,nspowner,'USAGE')) OR EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname='notifications' AND pg_has_role(current_user,c.relowner,'USAGE')) FROM pg_roles WHERE rolname=current_user`).Scan(&unsafe)
+	e = db.QueryRowContext(ctx, `SELECT rolsuper OR rolcreaterole OR rolcreatedb OR has_schema_privilege(current_user,'notifications','CREATE') OR has_table_privilege(current_user,'notifications.inbox','UPDATE,DELETE,TRUNCATE') OR has_table_privilege(current_user,'notifications.revisions','DELETE,TRUNCATE') OR has_table_privilege(current_user,'notifications.like_subjects','UPDATE,DELETE,TRUNCATE') OR has_table_privilege(current_user,'notifications.closed_owners','UPDATE,DELETE,TRUNCATE') OR has_table_privilege(current_user,'notifications.settings_revisions','UPDATE,DELETE,TRUNCATE') OR EXISTS (SELECT 1 FROM pg_namespace WHERE nspname='notifications' AND pg_has_role(current_user,nspowner,'USAGE')) OR EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname='notifications' AND pg_has_role(current_user,c.relowner,'USAGE')) FROM pg_roles WHERE rolname=current_user`).Scan(&unsafe)
 	if e != nil {
 		return safe(e)
 	}
 	if unsafe {
 		return n.UnavailableError{Reason: n.ReasonRuntimeUnsafePrivilege}
 	}
-	for _, table := range []string{"items", "preferences", "inbox", "revisions", "closed_owners", "like_subjects"} {
+	for _, table := range []string{"items", "preferences", "inbox", "revisions", "closed_owners", "like_subjects", "settings_revisions"} {
 		var allowed bool
 		if e = db.QueryRowContext(ctx, `SELECT has_table_privilege(current_user,$1,'SELECT') AND has_table_privilege(current_user,$1,'INSERT')`, "notifications."+table).Scan(&allowed); e != nil {
 			return safe(e)
